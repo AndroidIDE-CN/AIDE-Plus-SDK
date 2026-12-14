@@ -1,0 +1,5 @@
+.work/
+out/
+downloads/
+__pycache__/
+*.pyc

@@ -1,0 +1,100 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: SDK component
+        required: true
+        type: choice
+        options:
+          - build-tools
+          - platform-tools
+      version:
+        description: Official component version
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: sdk-${{ inputs.kind }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      AIDE_KIND: ${{ inputs.kind }}
+      AIDE_VERSION: ${{ inputs.version }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build patch openjdk-17-jdk-headless
+      - name: Test packager and index
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m packager check-index index.json
+      - name: Build and validate package
+        run: scripts/build-release.sh "$AIDE_KIND" "$AIDE_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sdk-${{ inputs.kind }}-${{ inputs.version }}
+          path: out/*
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    env:
+      AIDE_KIND: ${{ inputs.kind }}
+      AIDE_VERSION: ${{ inputs.version }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sdk-${{ inputs.kind }}-${{ inputs.version }}
+          path: out
+      - name: Install Java for D8 smoke
+        if: inputs.kind == 'build-tools'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk-headless
+      - name: Unpack and smoke in bionic userspace
+        run: |
+          archive="out/${AIDE_KIND}-${AIDE_VERSION}-aarch64-linux-android.tar.xz"
+          python3 -m packager verify "$archive" --unpack "$RUNNER_TEMP/package"
+          python3 -m packager.smoke \
+            --kind "$AIDE_KIND" \
+            --version "$AIDE_VERSION" \
+            --package-root "$RUNNER_TEMP/package/${AIDE_KIND}-${AIDE_VERSION}"
+
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    env:
+      AIDE_KIND: ${{ inputs.kind }}
+      AIDE_VERSION: ${{ inputs.version }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sdk-${{ inputs.kind }}-${{ inputs.version }}
+          path: out
+      - name: Publish Release and update index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/publish-release.sh "$AIDE_KIND" "$AIDE_VERSION"
+          scripts/update-index.sh

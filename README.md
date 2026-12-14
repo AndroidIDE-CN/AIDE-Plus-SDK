@@ -1,0 +1,73 @@
+# AIDE-Plus-SDK
+
+[中文](README.zh-CN.md)
+
+This repository provides Android SDK `build-tools` and `platform-tools` that can run on arm64 Android for AIDE+. Each component uses its own official Google SDK version, Release tag and index entry. Release assets are `.tar.xz` archives with one archive root and the `android-sdk/` layout used by AIDE+.
+
+## Build sources
+
+- Native tools are built from Android release tags and project commits pinned in `sources.json`. The CMake build definitions come from [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools), used under Apache-2.0; they provide build wiring while the tool sources come from AOSP. Homu scripts and output archives are not copied.
+- Java files in `build-tools` (`d8`, `apksigner`, `lib/*.jar`, `core-lambda-stubs.jar`, and related files) come from Google's official Linux ZIP. The packager checks the file size and SHA-1 against Google's `repository2-3.xml`, and checks the ZIP's `source.properties` against the official version.
+- `platform-tools` is released separately with its own official component version. The builder requires the checked-out AOSP revision template to match that version; approximate mappings are research notes, not release inputs.
+- `cmdline-tools` are not repackaged. Section 3.4 of Google's [Android SDK Terms and Conditions](https://developer.android.com/studio/terms) restricts redistribution of the SDK and its parts. Section 3.5 only delegates components actually licensed as open source to their individual licenses. The `sdkmanager` command-line tools are not licensed as open-source components, so this repository does not distribute them.
+
+## AOSP version mapping
+
+The `AOSP template` column is the value of `development/sdk/*_source.prop_template` at that tag. It describes the AOSP source state; it does not replace the official Google SDK component version. Historical Google patch releases can be ahead of the matching AOSP tag by a small version increment.
+
+| Component version | AOSP tag | AOSP template | Build-tools companion platform-tools |
+|---|---|---:|---:|
+| build-tools 29.0.3 | `android-10.0.0_r47` | 29.0.2 | 29.0.6 |
+| build-tools 30.0.3 | `android-11.0.0_r48` | 30.0.3 | 30.0.5 |
+| build-tools 31.0.0 | `android-12.0.0_r1` | 31.0.0 | 31.0.3 |
+| build-tools 32.0.0 | `android-12.1.0_r1` | 32.0.0 | 32.0.0 |
+| build-tools 33.0.3 | `android-13.0.0_r75` | 33.0.2 | 33.0.3 |
+| build-tools 34.0.0 | `android-14.0.0_r1` | 34.0.0 | 34.0.5 |
+| build-tools 35.0.1 | `android-15.0.0_r1` | 35.0.0 | 35.0.2 |
+| build-tools 36.1.0 | `android-16.0.0_r4` | 36.1.0 | 36.0.1 |
+| build-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | 37.0.0 |
+| platform-tools 29.0.6 | `platform-tools-29.0.6` | 29.0.6 | — |
+| platform-tools 30.0.5 | `platform-tools-30.0.5` | 30.0.5 | — |
+| platform-tools 31.0.3 | `platform-tools-31.0.3` | 31.0.3 | — |
+| platform-tools 32.0.0 | `platform-tools-32.0.0` | 32.0.0 | — |
+| platform-tools 33.0.3 | `platform-tools-33.0.3` | 33.0.3 | — |
+| platform-tools 34.0.5 | `platform-tools-34.0.5` | 34.0.5 | — |
+| platform-tools 35.0.2 | `platform-tools-35.0.2` | 35.0.2 | — |
+| platform-tools 36.0.1 | `android-16.0.0_r4` | 36.0.1 | — |
+| platform-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | — |
+
+As of 2026-12-14, the newest stable versions in `repository2-3.xml` are build-tools `37.0.0` and platform-tools `37.0.3` (channel 0). Platform-tools 37.0.4 is on channel 2, even though its revision has no `preview` element. No matching AOSP source for 37.0.3 was verified; `android-17.0.0_r2` reports 37.0.1 and is not a substitute. The older build-tools versions come from AIDE+'s catalog.
+
+## Directory differences from Homu packages
+
+The file lists of HomuHomu833's nine matching `.tar.xz` archives were inspected. Each Homu archive places `android-sdk/build-tools/<version>`, `android-sdk/platform-tools` and `android-sdk/cmdline-tools` in one package; older archives also include `android-sdk/licenses`. This repository publishes by `kind`: a build-tools asset installs to `android-sdk/build-tools/<version>`, a platform-tools asset installs to `android-sdk/platform-tools`, and `companions` records their relationship. cmdline-tools are omitted.
+
+Older Homu archives also include legacy linker and RenderScript files; the 37.0.0 archive lists only the six core native executables. Google's Build-tools 37.0.0 Linux package additionally contains `bcc_compat`, `llvm-rs-cc`, `lld` / `lld-bin/lld`, linker wrappers, LLVM/BCC/Clang libraries in `lib64`, and RenderScript ABI libraries. The packager rejects unresolved executable entries rather than copying host binaries as Android assets.
+
+Homu listings were used only to compare directory structure and contents; its scripts and archives are not reused. The recent Homu 37.0.0 listing has 18 build-tools entries, 12 platform-tools entries, 293 cmdline-tools entries and 9 license entries. This repository separates the SDK components and omits cmdline-tools.
+
+## Package format and checks
+
+- Component tags are `build-tools-<version>` and `platform-tools-<version>`; asset names are `<kind>-<version>-aarch64-linux-android.tar.xz`.
+- Install locations in each archive are `android-sdk/build-tools/<version>` or `android-sdk/platform-tools`; `source.properties` reports the official component version.
+- Native executables target Android API 28. They must be AArch64 PIE files with interpreter `/system/bin/linker64`, and bionic dependencies must be available in the API 28 NDK sysroot.
+- Archives are path-sorted with fixed timestamps and owners; each asset is limited to 2 GiB. Official inputs are checked by SHA-1, and Release assets publish a SHA-256.
+- Smoke checks run on GitHub `ubuntu-24.04-arm` inside a `termux/termux-docker` image pinned by digest. Its Dockerfile links `/system` to its AOSP bionic userspace and provides `/system/bin/linker64`. It does not include Dalvik, so smoke checks cover native tools.
+
+## `index.json` and AIDE+ integration
+
+Stable index URL: <https://raw.githubusercontent.com/AndroidIDE-CN/AIDE-Plus-SDK/main/index.json>
+
+Entries include `id`, `kind`, `version`, `url`, `sha256`, `size`, `archiveRoot`, `minApi`, `expandedSize`, `source`, `upstream`, `build` and `companions`. A `companions` entry is a package ID such as `platform-tools-35.0.2`, not a synthetic build-tools version.
+
+AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as directories attached to build-tools. Integration needs to add `companions` to `ToolchainPackage`, parse those IDs in `ToolchainCatalog`, and have `SdkPackageMerge` verify and unpack build-tools and platform-tools assets separately into the two SDK locations above. The platform-tools revision must come from its own entry's `version`, not from the build-tools tag or inferred `source.properties`. Since this repository does not publish cmdline-tools, AIDE+ must keep its existing source for that component or stop requiring it from this package.
+
+## Workflows
+
+`ci.yml` runs standard-library unit tests and index validation on PRs and pushes to `main`. `release.yml` currently has manual dispatch only: x86_64 Ubuntu downloads and verifies Google inputs, builds AOSP tools and checks ELF files; ARM64 Ubuntu runs smoke checks in a bionic container; only after both jobs pass does it publish a Release and regenerate `index.json` from all public Releases. A scheduled batch should be added after the first version has passed smoke and index validation.
+
+Consult the index for published versions. Build-tools 37.0.0 is on hold: the current CMake port does not match several Android 17 AOSP paths, and the official legacy native inventory still needs an Android implementation.
+
+## License
+
+Repository packaging code is MIT-licensed. Packages retain each upstream component's licenses and notices. This repository's MIT license does not grant redistribution rights for proprietary parts of the Google Android SDK.
