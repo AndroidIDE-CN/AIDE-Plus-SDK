@@ -13,12 +13,17 @@
 | build-tools 37.0.0 | [Release](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/tag/build-tools-37.0.0) · [49319849681](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49319849681) | 18,391,052 | `cd496738ff3d170bc8ba61e1a8fa3a3773d6ecbfe8c16fbc1fc39507a39ca671` | 同上，Android 17 新资源/ART 源码布局分支通过 |
 | platform-tools 34.0.5 | [Release](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/tag/platform-tools-34.0.5) · [49318087867](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49318087867) | 18,003,048 | `432470e8e89f7899747ca9d37208a3aa41cd56304965956b08a0247818824c42` | `adb`/`fastboot` 版本、SQLite 建表/读回 `42` 通过 |
 | platform-tools 35.0.2 | [Release](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/tag/platform-tools-35.0.2) · [49301557367](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49301557367) | 18,238,120 | `a631845849e0956889db7dc69e988e1f3f9bec5f9b211a86f86d8a59973f1eac` | 同上 |
+| platform-tools 36.0.1 | [Release](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/tag/platform-tools-36.0.1) · [49327415931](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49327415931) | 3,020,032 | `4ba63dedc565649b2b038731d22dd593103bd771332562d5560dd24f847339b0` | `adb`/`fastboot` 版本、SQLite 建表/读回 `42` 通过 |
 
-36.1.0 和 37.0.0 的配套 platform-tools 分别是 36.0.1、37.0.0；本轮已派发并在
-Actions 上继续构建（[36.0.1 重试](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49325098476)，
-[37.0.0 重试](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49325106113)）。
-它们完成前不写入索引。37.0.0 的第一次失败是 e2fsprogs 新增
-`orphan.c`/`getenv.c`/`create_inode_libarchive.c` 未接入，已修正后重跑。
+36.1.0 和 37.0.0 的配套 platform-tools 分别是 36.0.1、37.0.0。36.0.1 的
+[49327415931](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49327415931)
+已完成 build、ARM64 bionic smoke 和发布，索引已更新。37.0.0 的
+[49327424778](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49327424778)
+在链接 fastboot 时发现 Android 17 新增的 `h2h_workaround.cpp` 与
+`sockets_utils.cpp` 尚未接入；已补入 AOSP 原文件，
+[49331204503](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49331204503)
+正在重跑，完成前不写入索引。两次较早运行还曾缺少 e2fsprogs 新增
+`orphan.c`/`getenv.c`/`create_inode_libarchive.c`，已修正。
 
 ## 失败或跳过
 
@@ -37,7 +42,12 @@ Actions 上继续构建（[36.0.1 重试](https://github.com/AndroidIDE-CN/AIDE-
 | platform-tools 33.0.3 | [49320059443](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49320059443) | selinux/e2fsprogs/fs_mgr 旧布局与端口不匹配 |
 | platform-tools 36.0.1（第一次） | [49321278237](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49321278237) | 新 e2fsprogs 符号未接入：`ext2fs_default_orphan_file_blocks`、`ext2fs_create_orphan_file`、`ext2fs_safe_getenv`、`__populate_fs_from_tar`；已加入并重跑 |
 | platform-tools 37.0.0（第一次） | [49321750515](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49321750515) | 同一组 e2fsprogs 新符号；已加入并重跑 |
+| platform-tools 37.0.0（重试） | [49327424778](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49327424778) | Android 17 fastboot 链接缺少 `is_h2h_device` 与 `toggle_O_NONBLOCK`；对应的 AOSP `h2h_workaround.cpp`、`sockets_utils.cpp` 已接入，改后重跑 |
 | platform-tools 37.0.3（最新正式） | — | `repository2-3.xml` channel-0 有正式包，但截至本轮没有可核实的 AOSP 源码模板；`android-17.0.0_r2` 只有 37.0.1，不能替代。37.0.4 是 channel-2 预览，不采用 |
+
+注：49327805553/49327819915 是一次短暂的 Android 13 port 试验；该 port 没有当前
+打包器要求的 `repos.json`，因此立即失败。已回退到兼容的 port-35 选择；其最终旧版
+失败仍以表中的 493200* 源码布局日志为准。
 
 ## AIDE+ 接入
 

@@ -235,6 +235,11 @@ def adapt_port(port, kind, version):
         replace('platform-tools/adb.cmake', 'openscreen/mdns_service_info.cpp', 'openscreen/mdns_service.cpp')
         replace('platform-tools/adb.cmake', 'client/mdnsresponder_client.cpp',
                 'client/mdns_tracker.cpp\n    ${SRC}/adb/client/discovered_services.cpp')
+        if major == 37:
+            replace('platform-tools/adb.cmake',
+                    '    ${SRC}/adb/client/usb_linux.cpp\n',
+                    '    ${SRC}/adb/client/usb_linux.cpp\n'
+                    '    ${SRC}/adb/client/usb_linux_netlink.cpp\n')
         replace('platform-tools/adb.cmake', '${SRC}/protobuf/src',
                 '${SRC}/protobuf/src\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
         replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
