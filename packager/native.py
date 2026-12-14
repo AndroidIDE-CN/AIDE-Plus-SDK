@@ -15,8 +15,11 @@ import zipfile
 from . import API, CONFIG, TOOLS, require, write_json
 
 PORT = 'https://github.com/lzhiyong/android-sdk-tools.git'
-LITE = 'https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-javalite/3.21.12/protobuf-javalite-3.21.12.jar'
-LITE_SHA = 'cf678ab3fbc992f4b4654a86c03557c21904d635202b67688fcb2eca442c2d40'
+LITE_SHA = {
+    '3.21.12': 'cf678ab3fbc992f4b4654a86c03557c21904d635202b67688fcb2eca442c2d40',
+    '3.25.8': '918bcc959cc0f5cb58798cec347a15d41cee9a1b8101c352954fd18d44e2e1c7',
+    '4.33.5': 'ece36ddd43e05288257566417a6225fbda08b01ecdc81be1ff9627803c87b22f',
+}
 
 
 def run(*args, **kwargs):
@@ -67,8 +70,11 @@ def sources(work, port, tag, pin):
         require(ref == tag or (url.endswith('/zlib') and ref == 'v1.3.1'), ref)
         sha = fetch(url, port / path, 'refs/tags/' + ref, sparse)
         return path, {'url': url, 'commit': sha, 'tag': ref}
+    records = json.loads(manifest.read_text())
+    if tag == 'android-17.0.0_r1':
+        records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        projects = dict(pool.map(project, json.loads(manifest.read_text())))
+        projects = dict(pool.map(project, records))
     write_json(work / 'commits.json', {'tag': tag, 'port': pin, 'projects': projects})
 
 
@@ -77,10 +83,13 @@ def agent(work, src, protoc):
     sdk = Path(os.environ['ANDROID_HOME'])
     jar = sdk / 'platforms/android-35/android.jar'
     d8 = sdk / 'build-tools/35.0.1/d8'
-    lite = work / 'lite.jar'
+    compiler = subprocess.check_output([protoc, '--version'], text=True).split()[-1]
+    revision = {'33.5': '4.33.5', '25.8': '3.25.8'}.get(compiler, '3.21.12')
+    lite = work / f'lite-{revision}.jar'
     if not lite.exists():
-        urllib.request.urlretrieve(LITE, lite)
-    require(hashlib.sha256(lite.read_bytes()).hexdigest() == LITE_SHA, 'protobuf-javalite digest')
+        urllib.request.urlretrieve('https://repo.maven.apache.org/maven2/com/google/protobuf/'
+                                   f'protobuf-javalite/{revision}/protobuf-javalite-{revision}.jar', lite)
+    require(hashlib.sha256(lite.read_bytes()).hexdigest() == LITE_SHA[revision], 'protobuf-javalite digest')
     files = src / 'adb/fastdeploy'
     gen, classes, dex = [work / name for name in ('gen', 'classes', 'dex')]
     for d in (gen, classes, dex):
@@ -197,11 +206,30 @@ def adapt_port(port, kind, version):
             if not path.exists():
                 path.write_text('#pragma once\n' + ''.join(
                     f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
-    if major == 37:
+    if major in (36, 37):
+        replace('platform-tools/adb.cmake', 'openscreen/mdns_service_info.cpp', 'openscreen/mdns_service.cpp')
+        replace('platform-tools/adb.cmake', 'client/mdnsresponder_client.cpp',
+                'client/mdns_tracker.cpp\n    ${SRC}/adb/client/discovered_services.cpp')
+        replace('platform-tools/adb.cmake', '${SRC}/protobuf/src',
+                '${SRC}/protobuf/src\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
         replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
         replace('build-tools/dexdump.cmake', 'malloc_arena_pool.cc', 'calloc_arena_pool.cc')
         omit('build-tools/dexdump.cmake', '/compact_dex_file.cc', '/compact_offset_table.cc',
              '/dex_file_layout.cc')
+    if major == 37 and kind == 'platform-tools':
+        replace('platform-tools/fastboot.cmake', '${SRC}/core/fs_mgr', '${SRC}/fs_mgr')
+        # Use AOSP's C++ OpenScreen backend in this NDK-only build.
+        replace('src/adb/client/transport_mdns.cpp', '''    if (mdns::should_use_openscreen()) {
+        StartOpenScreenDiscovery();
+    } else {
+        StartAdbMdnsDiscovery();
+    }''', '    StartOpenScreenDiscovery();')
+        replace('src/adb/client/transport_mdns.cpp', '''    if (mdns::should_use_openscreen()) {
+        return "mdns daemon version [Openscreen discovery 0.0.0]";
+    }
+
+    return "mdns daemon version [adb discovery 0.0.0]";''',
+                '    return "mdns daemon version [Openscreen discovery 0.0.0]";')
     if major <= 34:
         omit('lib/libbase.cmake', '/result.cpp')
         replace('lib/libutils.cmake', '/libutils/binder/', '/libutils/')
