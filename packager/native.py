@@ -229,6 +229,9 @@ def adapt_port(port, kind, version):
     if major in (36, 37):
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
+        replace('platform-tools/adb.cmake', 'brotlicommon-static', 'brotlicommon')
+        replace('platform-tools/adb.cmake', 'brotlidec-static', 'brotlidec')
+        replace('platform-tools/adb.cmake', 'brotlienc-static', 'brotlienc')
         replace('platform-tools/adb.cmake', 'openscreen/mdns_service_info.cpp', 'openscreen/mdns_service.cpp')
         replace('platform-tools/adb.cmake', 'client/mdnsresponder_client.cpp',
                 'client/mdns_tracker.cpp\n    ${SRC}/adb/client/discovered_services.cpp')

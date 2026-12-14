@@ -66,7 +66,12 @@ AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as
 
 `ci.yml` runs standard-library unit tests and index validation on PRs and pushes to `main`. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs daily at 03:17 UTC or on demand and dispatches up to four missing versions. It reports versions without a verified source mapping and leaves failed versions for manual retry after a fix.
 
-Consult the index for published versions. Build-tools 37.0.0 is on hold: the current CMake port does not match several Android 17 AOSP paths, and the official legacy native inventory still needs an Android implementation.
+Consult the index for published versions. Build-tools 34.0.0, 36.1.0 and 37.0.0 are
+published and passed the ARM64 bionic smoke suite. Platform-tools 34.0.5 and 35.0.2
+are published; 36.0.1 and 37.0.0 are being rebuilt with their Android 16/17 source
+layout. Older source tags that do not contain the files required by the port are kept
+out of the index rather than being substituted with another tag. See `RESULTS.md` for
+the run-by-run evidence and skip reasons.
 
 ## License
 
