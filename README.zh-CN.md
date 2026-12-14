@@ -64,7 +64,7 @@ AIDE+ 目前由 `SdkPackageMerge` 把 platform-tools 与 cmdline-tools 当作 bu
 
 ## 工作流
 
-`ci.yml` 在 PR 和 main push 上运行标准库单测及索引校验。`release.yml` 目前只有手动触发：x86_64 Ubuntu 下载并校验 Google 输入、构建 AOSP 工具、检查 ELF；ARM64 Ubuntu 在 bionic 容器中冒烟；全部通过后才发布 Release 并从所有公开 Release 重建 `index.json`。首个版本完成冒烟和索引验证后，再添加定时批量补齐与每日更新。
+`ci.yml` 在 PR 和 main push 上运行标准库单测及索引校验。`release.yml` 在 x86_64 Ubuntu 上构建并检查 ELF，在 ARM64 Ubuntu 的 bionic 容器中冒烟；全部通过后才发布，并从所有公开 Release 重建 `index.json`。它支持手动指定单个组件版本。`batch.yml` 每天 03:17 UTC 或手动运行，每次最多派发四个未发布版本；没有核实源码映射的版本会列出原因，失败版本等修复后手动重试。
 
 已发布版本以索引为准。Build-tools 37.0.0 暂缓：现有 CMake 移植与 Android 17 AOSP 的部分文件路径不符，官方包中尚未覆盖的旧原生工具也需要 Android 实现。
 

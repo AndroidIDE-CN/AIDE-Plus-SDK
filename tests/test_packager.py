@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 from packager.archive import create, sha256, unpack
+from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
@@ -14,6 +15,14 @@ from packager.upstream import get_official_package
 
 
 class PackagerTest(unittest.TestCase):
+    def test_batch_holds_unknown_and_failed_versions(self):
+        official = {('build-tools', 'build-tools;99.0.0', '99.0.0'): {}}
+        matrix, skipped = plan(official, {'platform-tools-35.0.2'}, {'platform-tools-37.0.0'}, 1)
+        self.assertEqual(matrix['include'], [{'kind': 'platform-tools', 'version': '36.0.1'}])
+        self.assertIn('build-tools-99.0.0', skipped)
+        self.assertIn('platform-tools-37.0.0', skipped)
+        self.assertNotIn('platform-tools-35.0.2', skipped)
+
     def test_archive_is_safe_and_repeatable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
