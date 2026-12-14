@@ -375,7 +375,6 @@ if __name__ == '__main__':
     work = Path(directory).resolve()
     work.mkdir(parents=True, exist_ok=True)
     tag = mapping['tag']
-    major = int(version.split('.')[0])
-    pin = CONFIG['ports']['37' if major >= 36 else ('33' if major <= 33 else '35')]
+    pin = CONFIG['ports']['37' if int(version.split('.')[0]) >= 36 else '35']
     sources(work, work / 'port', tag, pin)
     configure(work, kind, version, Path(os.environ['ANDROID_NDK_HOME']), str(min(6, os.cpu_count() or 2)))
