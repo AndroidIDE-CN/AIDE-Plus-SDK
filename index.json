@@ -3,6 +3,40 @@
   "repository": "AndroidIDE-CN/AIDE-Plus-SDK",
   "packages": [
     {
+      "id": "build-tools-37.0.0",
+      "kind": "build-tools",
+      "version": "37.0.0",
+      "label": "Build Tools 37.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-37.0.0/build-tools-37.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "cd496738ff3d170bc8ba61e1a8fa3a3773d6ecbfe8c16fbc1fc39507a39ca671",
+      "size": 18391052,
+      "archiveRoot": "build-tools-37.0.0",
+      "minApi": 28,
+      "expandedSize": 35163102,
+      "prerelease": false,
+      "source": "AOSP android-17.0.0_r1; project commits are pinned in the release source lock",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-17.0.0_r1",
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-37.0.0/sources-lock-build-tools-37.0.0.json",
+          "sha256": "1fb333cba63042eb0e6c6217dbb4ae3f684111f38610bd68ba97cd73f5241e55"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r37_linux.zip",
+          "sha1": "70954e99f4c3d9d46ee70fa32624672fe7cd6ebe",
+          "size": 66135704
+        }
+      },
+      "build": {
+        "packager": "14497ee17fc693c3638d965f5763c72cd8f28e6a",
+        "date": "2026-12-14"
+      },
+      "companions": [
+        "platform-tools-37.0.0"
+      ]
+    },
+    {
       "id": "build-tools-36.1.0",
       "kind": "build-tools",
       "version": "36.1.0",
