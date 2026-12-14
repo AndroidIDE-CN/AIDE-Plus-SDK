@@ -127,6 +127,8 @@ def compat(src):
     edit('art/libartbase/base/stl_util.h', 'typename Filter>\nstatic inline auto Filter(BaseRange&& range, Filter cond)',
          'typename Pred>\nstatic inline auto Filter(BaseRange&& range, Pred cond)')
     edit('libziparchive/zip_archive.cc', 'buf.first, ssize_t(buf.second)', 'buf.first, size_t(buf.second)')
+    edit('base/libs/androidfw/include/androidfw/LoadedArsc.h', 'vector<const std::pair<OverlayableInfo',
+         'vector<std::pair<OverlayableInfo')
     edit('logging/liblog/logd_reader.cpp', 'buf_size < PAGE_SIZE', 'buf_size < getpagesize()')
     edit('incremental_delivery/incfs/include/incfs_inline.h', 'static constexpr auto kDefaultBufferSize =\n'
          '            INCFS_DEFAULT_PAGE_READ_BUFFER_PAGES * PAGE_SIZE', 'const auto kDefaultBufferSize =\n'
@@ -178,14 +180,37 @@ def adapt_port(port, kind, version):
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
+    if major >= 36:
+        replace('build-tools/aapt2.cmake', 'set(INCLUDES',
+                'set(INCLUDES\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
+        replace('CMakeLists.txt', 'add_subdirectory(lib)',
+                'target_compile_definitions(expat PRIVATE XML_DEV_URANDOM)\nadd_subdirectory(lib)')
+        if not (src / 'libbase/abi_compatibility.cpp').exists():
+            omit('lib/libbase.cmake', '/abi_compatibility.cpp')
+        # Standalone host tools have no Android aconfig service. Use read-only defaults.
+        for filename, prefix, flags in (
+            ('base/libs/androidfw/include/android_content_res.h', 'android_content_res',
+             ['resource_readwrite_flags', 'xml_file_size_limit']),
+            ('art/libartbase/com_android_art_rw_flags.h', 'com_android_art_rw_flags',
+             ['test_rw_flag', 'read_only_dynamic_code_load_ww_log', 'read_only_dynamic_code_load_throw_exception'])):
+            path = src / filename
+            if not path.exists():
+                path.write_text('#pragma once\n' + ''.join(
+                    f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
+    if major == 37:
+        replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
+        replace('build-tools/dexdump.cmake', 'malloc_arena_pool.cc', 'calloc_arena_pool.cc')
+        omit('build-tools/dexdump.cmake', '/compact_dex_file.cc', '/compact_offset_table.cc',
+             '/dex_file_layout.cc')
     if major <= 34:
         omit('lib/libbase.cmake', '/result.cpp')
         replace('lib/libutils.cmake', '/libutils/binder/', '/libutils/')
         replace('platform-tools/sqlite3.cmake', '/dist/sqlite-default', '/dist')
         omit('lib/libandroidfw.cmake', '/BigBufferStream.cpp', '/FileStream.cpp', '/NinePatch.cpp',
              '/Png.cpp', '/PngChunkFilter.cpp', '/PngCrunch.cpp', '/PathUtils.cpp')
-        if not (src / 'base/libs/androidfw/ApkParsing.cpp').exists():
-            omit('lib/libandroidfw.cmake', '/ApkParsing.cpp')
+        for unit in ('ApkParsing', 'BigBuffer', 'ResourceTimer', 'StringPool'):
+            if not (src / f'base/libs/androidfw/{unit}.cpp').exists():
+                omit('lib/libandroidfw.cmake', f'/{unit}.cpp')
         omit('build-tools/aapt.cmake', '/Utils.cpp')
         omit('build-tools/aidl.cmake', '/aidl_to_common.cpp')
         omit('build-tools/dexdump.cmake', '/pointer_size.cc')
@@ -196,6 +221,10 @@ def adapt_port(port, kind, version):
                 '\n    '.join('${SRC}/base/tools/aapt2/' + item + '.cpp' for item in extra))
         replace('build-tools/aapt2.cmake', 'process/ProductFilter.cpp', 'link/ProductFilter.cpp')
     if kind == 'build-tools':
+        # The APEX adapter dlopens a private platform library. Link ART's
+        # standalone palette implementation for the offline DEX reader.
+        omit('build-tools/dexdump.cmake', '/apex/palette.cc')
+        replace('build-tools/dexdump.cmake', 'set(INCLUDES', 'set(INCLUDES\n    ${SRC}/art/libartpalette/system')
         art_definitions(port)
         with (port / 'build-tools/CMakeLists.txt').open('a') as out:
             out.write(f'\ntarget_compile_definitions(aidl PRIVATE PLATFORM_SDK_VERSION={major})\n')
@@ -218,7 +247,14 @@ def configure(work, kind, version, ndk, jobs):
     proto = src / 'protobuf'
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
+    if (proto / 'third_party/utf8_range').exists():
+        # AOSP checks out Abseil next to protobuf instead of inside its submodule.
+        absl_dir = proto / 'third_party/abseil-cpp'
+        if not absl_dir.exists():
+            absl_dir.symlink_to(src / 'abseil-cpp')
     run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
+        '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
+        f'-DFETCHCONTENT_SOURCE_DIR_ABSL={src}/abseil-cpp',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1')
     run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
     protoc = host / 'protoc'
@@ -251,12 +287,15 @@ def configure(work, kind, version, ndk, jobs):
     compat(src)
     adapt_port(port, kind, version)
     build = work / 'target'
-    flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error -UHAVE_REALLOCARRAY'
+    flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error'
+    if int(version.split('.')[0]) < 36:
+        flags += ' -UHAVE_REALLOCARRAY'
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
         f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static', '-DBUILD_SHARED_LIBS=OFF',
         '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF',
+        '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1')
     run('cmake', '--build', build, '-j', jobs, '--target', *TOOLS[kind])
