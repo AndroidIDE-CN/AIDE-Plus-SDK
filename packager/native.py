@@ -204,6 +204,18 @@ def adapt_port(port, kind, version):
                 'target_compile_definitions(expat PRIVATE XML_DEV_URANDOM)\nadd_subdirectory(lib)')
         if not (src / 'libbase/abi_compatibility.cpp').exists():
             omit('lib/libbase.cmake', '/abi_compatibility.cpp')
+        # e2fsprogs 1.47 adds orphan-file and tar population entry points;
+        # the older port list predates these objects.
+        e2 = port / 'platform-tools/e2fsprogs.cmake'
+        text = e2.read_text()
+        text = text.replace('    ${SRC}/e2fsprogs/lib/ext2fs/sha256.c\n',
+                            '    ${SRC}/e2fsprogs/lib/ext2fs/sha256.c\n'
+                            '    ${SRC}/e2fsprogs/lib/ext2fs/orphan.c\n'
+                            '    ${SRC}/e2fsprogs/lib/ext2fs/getenv.c\n')
+        text = text.replace('    ${SRC}/e2fsprogs/misc/create_inode.c\n',
+                            '    ${SRC}/e2fsprogs/misc/create_inode.c\n'
+                            '    ${SRC}/e2fsprogs/misc/create_inode_libarchive.c\n')
+        e2.write_text(text)
         # Standalone host tools have no Android aconfig service. Use read-only defaults.
         for filename, prefix, flags in (
             ('base/libs/androidfw/include/android_content_res.h', 'android_content_res',
