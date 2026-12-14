@@ -105,6 +105,33 @@
       ]
     },
     {
+      "id": "platform-tools-36.0.1",
+      "kind": "platform-tools",
+      "version": "36.0.1",
+      "label": "Platform Tools 36.0.1",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-36.0.1/platform-tools-36.0.1-aarch64-linux-android.tar.xz",
+      "sha256": "4ba63dedc565649b2b038731d22dd593103bd771332562d5560dd24f847339b0",
+      "size": 3020032,
+      "archiveRoot": "platform-tools-36.0.1",
+      "minApi": 28,
+      "expandedSize": 11372321,
+      "prerelease": false,
+      "source": "AOSP android-16.0.0_r4; project commits are pinned in the release source lock",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-16.0.0_r4",
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-36.0.1/sources-lock-platform-tools-36.0.1.json",
+          "sha256": "3c2dbd4db75c790100ba9f5cf33de871fc58872e6e992c2b54e1fbfd3fc16ae1"
+        }
+      },
+      "build": {
+        "packager": "09a870a425ad8fc63b5586143cd0b73d4482c1dd",
+        "date": "2026-12-14"
+      },
+      "companions": []
+    },
+    {
       "id": "platform-tools-35.0.2",
       "kind": "platform-tools",
       "version": "35.0.2",
