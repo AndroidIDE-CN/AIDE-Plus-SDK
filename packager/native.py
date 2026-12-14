@@ -243,6 +243,17 @@ def adapt_port(port, kind, version):
              '/dex_file_layout.cc')
     if major == 37 and kind == 'platform-tools':
         replace('platform-tools/fastboot.cmake', '${SRC}/core/fs_mgr', '${SRC}/fs_mgr')
+        # Android 17 moved these small support units into the fastboot/libcutils
+        # build targets.  The older standalone port predates them, so add the
+        # exact AOSP sources rather than supplying stubs for the new symbols.
+        replace('platform-tools/fastboot.cmake',
+                '    ${SRC}/core/fastboot/fastboot.cpp\n',
+                '    ${SRC}/core/fastboot/fastboot.cpp\n'
+                '    ${SRC}/core/fastboot/h2h_workaround.cpp\n')
+        replace('lib/libcutils.cmake',
+                '    ${SRC}/core/libcutils/sockets.cpp\n',
+                '    ${SRC}/core/libcutils/sockets.cpp\n'
+                '    ${SRC}/core/libcutils/sockets_utils.cpp\n')
         # Use AOSP's C++ OpenScreen backend in this NDK-only build.
         replace('src/adb/client/transport_mdns.cpp', '''    if (mdns::should_use_openscreen()) {
         StartOpenScreenDiscovery();
