@@ -215,6 +215,8 @@ def adapt_port(port, kind, version):
                 path.write_text('#pragma once\n' + ''.join(
                     f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
     if major in (36, 37):
+        replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
+                'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
         replace('platform-tools/adb.cmake', 'openscreen/mdns_service_info.cpp', 'openscreen/mdns_service.cpp')
         replace('platform-tools/adb.cmake', 'client/mdnsresponder_client.cpp',
                 'client/mdns_tracker.cpp\n    ${SRC}/adb/client/discovered_services.cpp')
