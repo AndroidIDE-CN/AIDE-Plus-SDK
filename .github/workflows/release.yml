@@ -36,7 +36,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build patch openjdk-17-jdk-headless
+          sudo apt-get install -y cmake ninja-build bison flex patch openjdk-17-jdk-headless
       - name: Test packager and index
         run: |
           python3 -m unittest discover -s tests -v

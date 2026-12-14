@@ -76,16 +76,21 @@ class PackagerTest(unittest.TestCase):
             native.mkdir()
             for name in ('aapt', 'aapt2', 'aidl', 'zipalign', 'dexdump', 'split-select'):
                 path = native / name
-                path.write_bytes(('rebuilt-' + name).encode())
+                path.write_bytes(b'\x7fELF' + ('rebuilt-' + name).encode())
                 path.chmod(0o755)
             with zipfile.ZipFile(official, 'w') as archive:
                 archive.writestr('android-37/source.properties', 'Pkg.Revision=37.0.0\n')
                 for name in ('d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'runtime.properties',
-                             'lib/d8.jar', 'lib/apksigner.jar', 'lib64/libLLVM_android.so', 'aapt2'):
+                             'lib/d8.jar', 'lib/apksigner.jar', 'lib64/libLLVM_android.so',
+                             'aapt', 'aapt2', 'aidl', 'zipalign', 'dexdump', 'split-select'):
                     archive.writestr('android-37/' + name, b'official')
+                legacy = zipfile.ZipInfo('android-37/bcc_compat')
+                legacy.external_attr = 0o100755 << 16
+                archive.writestr(legacy, b'\x7fELF')
             target = copy_tree(native, official, output, 'build-tools', '37.0.0')
             tools = target / 'android-sdk/build-tools/37.0.0'
-            self.assertEqual((tools / 'aapt2').read_bytes(), b'rebuilt-aapt2')
+            self.assertFalse((tools / 'bcc_compat').exists())
+            self.assertEqual((tools / 'aapt2').read_bytes(), b'\x7fELFrebuilt-aapt2')
             self.assertEqual((tools / 'd8').read_bytes(), b'official')
             self.assertTrue((tools / 'lib/d8.jar').exists())
             self.assertFalse((tools / 'lib64/libLLVM_android.so').exists())
@@ -95,10 +100,10 @@ class PackagerTest(unittest.TestCase):
             archive_path = Path(directory) / 'official.zip'
             with zipfile.ZipFile(archive_path, 'w') as archive:
                 archive.writestr('android-37/source.properties', 'Pkg.Revision=37.0.0\n')
-                info = zipfile.ZipInfo('android-37/bcc_compat')
+                info = zipfile.ZipInfo('android-37/unknown_tool')
                 info.external_attr = (0o100755 << 16)
                 archive.writestr(info, b'\x7fELF')
-            with self.assertRaisesRegex(ValueError, 'bcc_compat'):
+            with self.assertRaisesRegex(ValueError, 'unknown_tool'):
                 _audit_official_native_inventory(archive_path)
 
     def test_index_schema_and_companion_relation(self):

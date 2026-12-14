@@ -29,25 +29,38 @@ def build_tools(package_root, version):
     package = Path(package_root) / 'android-sdk/build-tools' / version
     with tempfile.TemporaryDirectory(prefix='aide-sdk-smoke-') as directory:
         work = Path(directory)
-        work.chmod(0o755)
+        work.chmod(0o777)  # disposable bind mount, Termux runs as a different uid
         (work / 'dex').mkdir()
-        for name in ('aapt', 'aapt2'):
-            docker(package_root, work, f'/pkg/android-sdk/build-tools/{version}/{name} version')
         (work / 'res/values').mkdir(parents=True)
         (work / 'res/values/strings.xml').write_text(
             '<resources><string name="smoke">aide</string></resources>\n', encoding='utf-8')
+        (work / 'AndroidManifest.xml').write_text('<manifest package="org.example.smoke"><application/></manifest>\n')
+        (work / 'org/example/smoke').mkdir(parents=True)
+        (work / 'org/example/smoke/IEcho.aidl').write_text('package org.example.smoke; interface IEcho { int echo(int n); }\n')
         java = work / 'Hello.java'
         java.write_text('public final class Hello { public static void main(String[] a) {} }\n', encoding='utf-8')
         classes = work / 'classes'
         classes.mkdir()
         run(['javac', '--release', '8', '-d', str(classes), str(java)])
-        run([str(package / 'd8'), '--min-api', '24', '--output', str(work / 'dex'),
+        run(['java', '-cp', package / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '24', '--output', str(work / 'dex'),
              str(classes / 'Hello.class')])
-        aapt2 = f'/pkg/android-sdk/build-tools/{version}/aapt2'
-        dex = '/smoke/dex/classes.dex'
-        docker(package_root, work, f'{aapt2} compile --dir /smoke/res -o /smoke/resources.zip && test -s /smoke/resources.zip')
-        dexdump = f'/pkg/android-sdk/build-tools/{version}/dexdump'
-        docker(package_root, work, f'{dexdump} {dex}')
+        docker(package_root, work, f'''set -eux
+cd /smoke
+bt=/pkg/android-sdk/build-tools/{version}
+$bt/aapt version
+$bt/aapt2 version
+$bt/aapt2 compile --dir res -o resources.zip
+$bt/aapt2 link --manifest AndroidManifest.xml -o app.apk resources.zip
+$bt/aapt2 dump resources app.apk > resources.txt
+grep -F 'string/smoke' resources.txt
+$bt/zipalign -f 4 app.apk aligned.apk
+$bt/zipalign -c -v 4 aligned.apk
+$bt/aidl -I. org/example/smoke/IEcho.aidl IEcho.java
+grep -F 'int echo(' IEcho.java
+$bt/dexdump dex/classes.dex > dump.txt
+grep -F 'LHello;' dump.txt
+echo 'passed: aapt2 compile/link, zipalign, aidl, D8/dexdump'
+''')
 
 
 def platform_tools(package_root, version):

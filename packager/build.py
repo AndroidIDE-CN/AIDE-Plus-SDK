@@ -9,9 +9,14 @@ from . import CONFIG, TOOLS, require
 from .archive import create
 from .upstream import aosp_source_properties, get_official_package, verify_official_package
 
-JAVA_FILES = {'d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'runtime.properties'}
+JAVA_FILES = {'d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'runtime.properties',
+              'dx', 'mainDexClasses', 'mainDexClasses.rules', 'mainDexClassesNoAapt.rules'}
 JAVA_DIRS = ('lib/',)
-BUILD_TOOLS_NATIVE = {'aapt', 'aapt2', 'aidl', 'zipalign', 'dexdump', 'split-select'}
+BUILD_TOOLS_NATIVE = set(TOOLS['build-tools'])
+# The AIDE+ core profile excludes RenderScript and its LLVM toolchain.
+EXCLUDED_NATIVE = {'bcc_compat', 'llvm-rs-cc', 'lld', 'lld-bin/lld',
+                   'aarch64-linux-android-ld', 'arm-linux-androideabi-ld', 'i686-linux-android-ld',
+                   'mipsel-linux-android-ld', 'x86_64-linux-android-ld'}
 
 
 def _zip_root(archive):
@@ -43,7 +48,9 @@ def _copy_official_java(archive_path, target, version):
                 continue
             destination = target / Path(*PurePosixPath(rel).parts)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(archive.read(info))
+            data = archive.read(info)
+            require(not data.startswith(b'\x7fELF'), f'host ELF in Java payload: {rel}')
+            destination.write_bytes(data)
             mode = (info.external_attr >> 16) & 0o777
             if mode:
                 destination.chmod(mode)
@@ -53,7 +60,7 @@ def _copy_official_java(archive_path, target, version):
 
 
 def _audit_official_native_inventory(archive_path):
-    """Refuse release if the Google package contains an unrebuilt host executable."""
+    """Reject any unexpected executable outside the documented core profile."""
     unresolved = []
     with zipfile.ZipFile(archive_path) as archive:
         prefix = _zip_root(archive)
@@ -64,7 +71,9 @@ def _audit_official_native_inventory(archive_path):
             mode = (info.external_attr >> 16) & 0o777
             if not mode & 0o111 or relative in JAVA_FILES:
                 continue
-            if relative in BUILD_TOOLS_NATIVE:
+            if relative in BUILD_TOOLS_NATIVE or relative in EXCLUDED_NATIVE:
+                continue
+            if relative.startswith(('lib64/', 'renderscript/lib/')) and relative.endswith(('.so', '.so.1')):
                 continue
             unresolved.append(relative)
     require(not unresolved,
@@ -95,25 +104,22 @@ def copy_tree(native, official, output, kind, version, source_tree=None):
     target = sdk / 'build-tools' / version if kind == 'build-tools' else sdk / 'platform-tools'
     target.mkdir(parents=True, exist_ok=True)
 
-    expected = set()
+    expected = set(TOOLS[kind])
     if kind == 'build-tools':
         _audit_official_native_inventory(official)
         with zipfile.ZipFile(official) as archive:
             prefix = _zip_root(archive)
-            for info in archive.infolist():
-                if info.filename.startswith(prefix):
-                    rel = info.filename[len(prefix):]
-                    if rel in {'aapt', 'aapt2', 'aidl', 'zipalign', 'dexdump', 'split-select'}:
-                        expected.add(rel)
+            require(all(prefix + name in archive.namelist() for name in expected),
+                    'official ZIP lacks a core native tool')
         _copy_official_java(official, target, version)
-    else:
-        expected = set(TOOLS[kind])
 
     native_dir = Path(native)
     copied = set()
     for name in sorted(expected):
         source = native_dir / name
         require(source.is_file(), f'AOSP build did not produce official native tool {name}')
+        with source.open('rb') as stream:
+            require(stream.read(4) == b'\x7fELF', f'expected ELF for {name}')
         shutil.copy2(source, target / name)
         copied.add(name)
     require(copied == expected, 'native tool set mismatch')

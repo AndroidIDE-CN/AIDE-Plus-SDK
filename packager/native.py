@@ -119,6 +119,89 @@ def compat(src):
     edit('fmtlib/include/fmt/core.h', 'define FMT_CONSTEVAL consteval', 'define FMT_CONSTEVAL constexpr')
     edit('openscreen/platform/api/task_runner.h', 'std::packaged_task<void() noexcept>',
          'std::packaged_task<void()>')
+    for api in (29, 30):
+        edit('core/libprocessgroup/cgrouprc/include/android/cgrouprc.h', f'__INTRODUCED_IN({api})', '')
+    edit('art/libartbase/base/unix_file/fd_file.cc', '#if defined(__BIONIC__)\n',
+         '#if defined(__BIONIC__) && __ANDROID_API__ >= 29\n')
+    edit('art/libartbase/base/metrics/metrics.h', 'std::memory_order::memory_order_', 'std::memory_order_')
+    edit('art/libartbase/base/stl_util.h', 'typename Filter>\nstatic inline auto Filter(BaseRange&& range, Filter cond)',
+         'typename Pred>\nstatic inline auto Filter(BaseRange&& range, Pred cond)')
+    edit('libziparchive/zip_archive.cc', 'buf.first, ssize_t(buf.second)', 'buf.first, size_t(buf.second)')
+    edit('logging/liblog/logd_reader.cpp', 'buf_size < PAGE_SIZE', 'buf_size < getpagesize()')
+    edit('incremental_delivery/incfs/include/incfs_inline.h', 'static constexpr auto kDefaultBufferSize =\n'
+         '            INCFS_DEFAULT_PAGE_READ_BUFFER_PAGES * PAGE_SIZE', 'const auto kDefaultBufferSize =\n'
+         '            INCFS_DEFAULT_PAGE_READ_BUFFER_PAGES * getpagesize()')
+    for ext in ('cpp', 'h'):
+        edit('base/tools/aapt2/util/Files.' + ext, 'BuildPath(std::vector<const ', 'BuildPath(std::vector<')
+    # libc++ requires the nested type to be complete before instantiating vector<Entry>.
+    manager = src / 'base/libs/androidfw/AssetManager2.cpp'
+    if manager.is_file():
+        text = manager.read_text()
+        start = text.find('std::unique_ptr<Theme> AssetManager2::NewTheme()')
+        entry = text.find('struct Theme::Entry {')
+        if 0 <= start < entry:
+            end = text.index('\n};', entry) + 3
+            manager.write_text(text[:start] + text[entry:end] + '\n\n' + text[start:entry] + text[end:])
+    for method in ('construct', 'destroy'):
+        edit('art/libartbase/base/hash_set.h', f'allocfn_.{method}(allocfn_.address(',
+             f'std::allocator_traits<decltype(allocfn_)>::{method}(allocfn_, std::addressof(')
+
+
+def art_definitions(port):
+    with (port / 'build-tools/dexdump.cmake').open('a') as out:
+        out.write('\nadd_compile_definitions(ART_FRAME_SIZE_LIMIT=7400 ART_BASE_ADDRESS=0x70000000\n')
+        for abi in ('arm', 'arm64', 'riscv64', 'x86', 'x86_64'):
+            out.write(f'    ART_STACK_OVERFLOW_GAP_{abi}=8192\n')
+        out.write(')\n')
+
+
+def adapt_port(port, kind, version):
+    """Select the Android.bp source layout independently of the CMake port tag."""
+    src = port / 'src'
+    major = int(version.split('.')[0])
+
+    def replace(name, old, new):
+        path = port / name
+        text = path.read_text()
+        require(old in text, f'{name}: missing port rule {old}')
+        path.write_text(text.replace(old, new))
+
+    def omit(name, *names):
+        path = port / name
+        lines = path.read_text().splitlines(True)
+        path.write_text(''.join(line for line in lines if not line.strip().endswith(names)))
+
+    # Don't configure unrelated executables: they can require other projects.
+    other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
+    omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
+    if not (src / 'boringssl/CMakeLists.txt').exists():
+        replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
+    if not (src / 'protobuf/CMakeLists.txt').exists():
+        replace('CMakeLists.txt', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
+    if major <= 34:
+        omit('lib/libbase.cmake', '/result.cpp')
+        replace('lib/libutils.cmake', '/libutils/binder/', '/libutils/')
+        replace('platform-tools/sqlite3.cmake', '/dist/sqlite-default', '/dist')
+        omit('lib/libandroidfw.cmake', '/BigBufferStream.cpp', '/FileStream.cpp', '/NinePatch.cpp',
+             '/Png.cpp', '/PngChunkFilter.cpp', '/PngCrunch.cpp', '/PathUtils.cpp')
+        if not (src / 'base/libs/androidfw/ApkParsing.cpp').exists():
+            omit('lib/libandroidfw.cmake', '/ApkParsing.cpp')
+        omit('build-tools/aapt.cmake', '/Utils.cpp')
+        omit('build-tools/aidl.cmake', '/aidl_to_common.cpp')
+        omit('build-tools/dexdump.cmake', '/pointer_size.cc')
+        # PNG and streaming sources moved from aapt2 to androidfw in Android 15.
+        extra = ('compile/NinePatch', 'compile/Png', 'compile/PngChunkFilter', 'compile/PngCrunch',
+                 'io/BigBufferStream', 'io/FileStream')
+        replace('build-tools/aapt2.cmake', '${SRC}/base/tools/aapt2/link/FeatureFlagsFilter.cpp',
+                '\n    '.join('${SRC}/base/tools/aapt2/' + item + '.cpp' for item in extra))
+        replace('build-tools/aapt2.cmake', 'process/ProductFilter.cpp', 'link/ProductFilter.cpp')
+    if kind == 'build-tools':
+        art_definitions(port)
+        with (port / 'build-tools/CMakeLists.txt').open('a') as out:
+            out.write(f'\ntarget_compile_definitions(aidl PRIVATE PLATFORM_SDK_VERSION={major})\n')
+        number = src / 'soong/cc/libbuildversion/libbuildversion.cpp'
+        replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
+                f'soong_build_number[128] = "{version}"')
 
 
 def configure(work, kind, version, ndk, jobs):
@@ -134,12 +217,13 @@ def configure(work, kind, version, ndk, jobs):
     (work / 'source.properties').write_text('Pkg.UserSrc=false\nPkg.Revision=' + version + '\n')
     proto = src / 'protobuf'
     host = work / 'host'
-    run('cmake', '-G', 'Ninja', '-S', proto, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
+    proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
+    run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1')
     run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
     protoc = host / 'protoc'
     misc = port / 'patches/misc'
-    platform = version if kind == 'platform-tools' else CONFIG['buildTools'][version]['companions'][0].removeprefix('platform-tools-')
+    platform = version
     header = misc / 'platform_tools_version.h'
     header.write_text(f'#define PLATFORM_TOOLS_VERSION "{platform}"\n')
     shutil.copy(header, src / 'soong/cc/libbuildversion/include')
@@ -155,14 +239,17 @@ def configure(work, kind, version, ndk, jobs):
     absl.write_text(absl.read_text().replace('/usr/src/googletest', '${CMAKE_SOURCE_DIR}/src/googletest'))
     gtest = src / 'boringssl/src/third_party/googletest'
     if gtest.parent.exists() and not gtest.exists():
-        gtest.symlink_to(src / 'googletest')
+        gtest.symlink_to(src / ('googletest/googletest' if not (src / 'boringssl/CMakeLists.txt').exists() else 'googletest'))
     for patch in sorted((port / 'patches').glob('*.patch')):
+        if patch.name in ('instruction_set.h.patch', 'mem_map.cc.patch'):
+            continue
         for cwd in (port, src):
             cmd = ['patch', '-sf', '-p1', '-i', patch]
             if not subprocess.run(cmd + ['--dry-run'], cwd=cwd, stdout=subprocess.DEVNULL).returncode:
                 run(*cmd, cwd=cwd)
                 break
     compat(src)
+    adapt_port(port, kind, version)
     build = work / 'target'
     flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error -UHAVE_REALLOCARRAY'
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
@@ -170,6 +257,7 @@ def configure(work, kind, version, ndk, jobs):
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
         f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static', '-DBUILD_SHARED_LIBS=OFF',
         '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF',
+        '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1')
     run('cmake', '--build', build, '-j', jobs, '--target', *TOOLS[kind])
 
