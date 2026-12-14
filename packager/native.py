@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -87,8 +88,11 @@ def agent(work, src, protoc):
     revision = {'33.5': '4.33.5', '25.8': '3.25.8'}.get(compiler, '3.21.12')
     lite = work / f'lite-{revision}.jar'
     if not lite.exists():
-        urllib.request.urlretrieve('https://repo.maven.apache.org/maven2/com/google/protobuf/'
-                                   f'protobuf-javalite/{revision}/protobuf-javalite-{revision}.jar', lite)
+        artifact = f'com/google/protobuf/protobuf-javalite/{revision}/protobuf-javalite-{revision}.jar'
+        try:
+            urllib.request.urlretrieve('https://repo.maven.apache.org/maven2/' + artifact, lite)
+        except urllib.error.URLError:
+            urllib.request.urlretrieve('https://maven-central.storage-download.googleapis.com/maven2/' + artifact, lite)
     require(hashlib.sha256(lite.read_bytes()).hexdigest() == LITE_SHA[revision], 'protobuf-javalite digest')
     files = src / 'adb/fastdeploy'
     gen, classes, dex = [work / name for name in ('gen', 'classes', 'dex')]
@@ -189,6 +193,10 @@ def adapt_port(port, kind, version):
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
+    if not (src / 'expat/expat/CMakeLists.txt').exists():
+        replace('CMakeLists.txt', 'src/expat/expat EXCLUDE', 'src/expat EXCLUDE')
+    replace('CMakeLists.txt', 'add_subdirectory(src/googletest EXCLUDE_FROM_ALL)',
+            'if(NOT TARGET gtest)\n    add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\nendif()')
     if major >= 36:
         replace('build-tools/aapt2.cmake', 'set(INCLUDES',
                 'set(INCLUDES\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
