@@ -49,13 +49,16 @@ def plan(official, published, failures, limit, historical=(), now=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--limit', type=int, choices=range(1, 65), default=6)
+    parser.add_argument('--through', type=int, default=0, help='only backfill build-tools through this major')
     args = parser.parse_args()
     data = releases()
     published = {r['tagName'] for r in data if not r['isDraft'] and not r['isPrerelease'] and
                  any(a['name'] == r['tagName'] + '-aarch64-linux-android.tar.xz' for a in r['assets'])}
     failures = json.loads((ROOT / 'failed.json').read_text(encoding='utf-8'))
     official = repository_packages()
-    matrix, skipped = plan(official, published, failures, args.limit, platform_versions(official))
+    if args.through:
+        official = {k: p for k, p in official.items() if k[0] == 'build-tools' and version_key(k[2])[0] <= args.through}
+    matrix, skipped = plan(official, published, failures, args.limit, () if args.through else platform_versions(official))
     for tag, why in sorted(skipped.items()):
         print(f'Skip {tag}: {why}', file=sys.stderr)
     print(json.dumps(matrix, separators=(',', ':')))

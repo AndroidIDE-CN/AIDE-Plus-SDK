@@ -5,6 +5,10 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
+      through:
+        type: number
+        description: Only build-tools through this major (0 for the full catalog)
+        default: 0
       limit:
         type: number
         description: Maximum packages (1-64)
@@ -28,9 +32,10 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          THROUGH: ${{ inputs.through || 0 }}
           LIMIT: ${{ inputs.limit || 6 }}
         run: |
-          matrix=$(python3 -m packager.batch --limit "$LIMIT")
+          matrix=$(python3 -m packager.batch --limit "$LIMIT" --through "$THROUGH")
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'Release candidates: `%s`\n' "$matrix" >> "$GITHUB_STEP_SUMMARY"
 

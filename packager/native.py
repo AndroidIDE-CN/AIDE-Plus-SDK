@@ -140,7 +140,7 @@ def compat(src):
     edit('fmtlib/include/fmt/core.h', 'define FMT_CONSTEVAL consteval', 'define FMT_CONSTEVAL constexpr')
     edit('openscreen/platform/api/task_runner.h', 'std::packaged_task<void() noexcept>',
          'std::packaged_task<void()>')
-    for api in (29, 30):
+    for api in (29, 30, 36):
         edit('core/libprocessgroup/cgrouprc/include/android/cgrouprc.h', f'__INTRODUCED_IN({api})', '')
     edit('art/libartbase/base/unix_file/fd_file.cc', '#if defined(__BIONIC__)\n',
          '#if defined(__BIONIC__) && __ANDROID_API__ >= 29\n')

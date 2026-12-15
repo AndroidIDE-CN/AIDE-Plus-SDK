@@ -12,9 +12,9 @@ add_compile_definitions(HAVE_OFF64_T HAVE_PREAD HAVE_POSIX_CLOCKS HAVE_PTHREADS
     HAVE_SCHED_H HAVE_LOCALTIME_R HAVE_EXCEPTIONS HAVE_UNISTD_H
     HAVE_POSIX_FILEMAP "OS_PATH_SEPARATOR='/'" _FILE_OFFSET_BITS=64 PLATFORM_SDK_VERSION=${SDK_API})
 add_compile_options(-Wno-register -Wno-narrowing -Wno-deprecated-declarations -Wno-format -Wno-c++11-narrowing)
-include_directories(${CMAKE_CURRENT_BINARY_DIR} ${SRC}/core/include ${SRC}/core/libutils/include
+include_directories(${CMAKE_CURRENT_BINARY_DIR} ${SRC}/core/libutils/include
     ${SRC}/core/libcutils/include ${SRC}/core/liblog/include ${SRC}/core/base/include
-    ${SRC}/core/libziparchive/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include
+    ${SRC}/core/libziparchive/include ${SRC}/core/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include
     ${SRC}/native/include ${SRC}/dalvik ${SRC}/safe-iop/include ${SRC}/libpng
     ${SRC}/expat ${SRC}/expat/lib ${SRC}/zopfli/src)
 
@@ -38,7 +38,7 @@ units(base ${SRC}/core/base)
 list(FILTER base EXCLUDE REGEX "/(test_.*|utf8).cpp$")
 units(fw ${SRC}/base/libs/androidfw)
 list(FILTER fw EXCLUDE REGEX "/(LocaleDataTables|BackupData|BackupHelpers|CursorWindow|ObbFile|ApkAssets_test)\\.cpp$")
-file(GLOB cutils ${SRC}/core/libcutils/atomic.c ${SRC}/core/libcutils/threads.c)
+file(GLOB cutils ${SRC}/core/libcutils/atomic.c ${SRC}/core/libcutils/threads.c ${SRC}/core/libcutils/trace-host.c)
 add_library(runtime STATIC ${base} ${cutils} ${utils} ${zip} ${fw})
 target_compile_definitions(runtime PRIVATE LIBUTILS_NATIVE=1 ANDROID_SMP=1)
 set(deps runtime formats log z dl)

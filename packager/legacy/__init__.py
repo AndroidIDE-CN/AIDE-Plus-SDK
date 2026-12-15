@@ -21,6 +21,24 @@ def prepare(src, major):
            'safe_mul(&size, size_t(maxCount), sizeof')
     change('dalvik/libdex/DexSwapVerify.cpp', 'safe_mul(NULL, (_count), (_elemSize))',
            'safe_mul(NULL, size_t(_count), size_t(_elemSize))')
+    if major >= 24:
+        # glr.cc is always pure with Bison 3.8. Route platform-only event
+        # logging to the public NDK liblog API and keep all error paths.
+        change('aidl/aidl_language_y.yy', '%pure-parser', '')
+        grammar = src / 'aidl/aidl_language_y.yy'
+        if grammar.exists() and 'glr.cc' in grammar.read_text():
+            change('aidl/aidl_language_l.ll', '#include "aidl_language_y.h"',
+                   '#include "aidl_language_y.h"\n#define YYSTYPE yy::parser::semantic_type\n'
+                   '#define YYLTYPE yy::parser::location_type')
+        for header in (src / 'aidl').glob('*.h'):
+            text = header.read_text()
+            if 'gtest/gtest_prod.h' in text:
+                header.write_text(re.sub(r'^\s*FRIEND_TEST\([^;]+;', '',
+                                  text.replace('#include <gtest/gtest_prod.h>', ''), flags=re.M))
+        for header in ('core/include/log/log.h', 'core/liblog/include/log/log.h'):
+            change(header, '__android_log_error_write(tag, subTag, -1, NULL, 0)',
+                   '__android_log_print(ANDROID_LOG_ERROR, "SDK", "%d: %s", tag, subTag)')
+        change('core/libutils/Threads.cpp', '#if defined(__ANDROID__)', '#if defined(HAVE_ANDROID_OS)')
     if major == 21:
         # In pre-C++11 libutils char16_t was a typedef for uint16_t. Keep
         # the private UTF-16 interfaces consistent with NDK libc++.
