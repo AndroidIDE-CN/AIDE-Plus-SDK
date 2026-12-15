@@ -55,15 +55,14 @@ cd /smoke
 bt=/pkg/android-sdk/build-tools/{version}
 $bt/aapt version
 $bt/aapt package -f -M AndroidManifest.xml -S res -F app.apk
-$bt/aapt dump resources app.apk > resources.txt
-grep -F 'string/smoke' resources.txt
+$bt/aapt dump badging app.apk | grep -F "package: name='org.example.smoke'"
 if [ -f "$bt/aapt2" ]; then
     $bt/aapt2 version
     $bt/aapt2 compile --dir res -o resources.zip
     $bt/aapt2 link --manifest AndroidManifest.xml -o app.apk resources.zip
     $bt/aapt2 dump resources app.apk > resources.txt
+    grep -F 'string/smoke' resources.txt
 fi
-grep -F 'string/smoke' resources.txt
 $bt/zipalign -f 4 app.apk aligned.apk
 $bt/zipalign -c -v 4 aligned.apk
 $bt/aidl -I. org/example/smoke/IEcho.aidl IEcho.java

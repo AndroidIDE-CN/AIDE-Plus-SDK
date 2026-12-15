@@ -120,6 +120,22 @@ class PackagerTest(unittest.TestCase):
             self.assertTrue((tools / 'lib/d8.jar').exists())
             self.assertFalse((tools / 'lib64/libLLVM_android.so').exists())
 
+    def test_official_build_tools_inventory_tracks_legacy_capabilities(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'official.zip'
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr('android/source.properties', 'Pkg.Revision=21.0.0\n')
+                for name in ('aapt', 'aidl', 'dexdump', 'zipalign'):
+                    info = zipfile.ZipInfo('android/' + name)
+                    info.external_attr = 0o100755 << 16
+                    z.writestr(info, b'ELF')
+                info = zipfile.ZipInfo('android/bcc_compat')
+                info.external_attr = 0o100755 << 16
+                z.writestr(info, b'ELF')
+            tools, excluded = _audit_official_native_inventory(archive, '21.0.0')
+            self.assertEqual(tools, ['aapt', 'aidl', 'dexdump', 'zipalign'])
+            self.assertEqual(excluded, ['bcc_compat'])
+
     def test_build_tools_inventory_blocks_unbuilt_native_tools(self):
         with tempfile.TemporaryDirectory() as directory:
             archive_path = Path(directory) / 'official.zip'
