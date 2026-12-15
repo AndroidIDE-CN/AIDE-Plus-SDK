@@ -49,13 +49,13 @@ AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as
 
 `ci.yml` runs standard-library unit tests and index validation on pull requests and manual runs. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs only on demand (there is no schedule); later manual runs continue the backlog. See [RESULTS.md](RESULTS.md) for actual results.
 
-## Automatic discovery and nearest source
+## Discovery, nearest source and manual backfill
 
-Each batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six missing items per run, ordered newest first with five concurrent builds, then continues on later runs.
+`batch.yml` reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0` only when manually dispatched. It supplements platform-tools with the last stable release in each major version found in Google's release history. Each run dispatches up to six missing items, ordered newest first, with five concurrent builds. There is no schedule or automatic continuation; dispatch the workflow again to process more of the backlog.
 
 Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry, with the fallback explained in index source text and release notes. The App installs that companion separately into `android-sdk/platform-tools`.
 
-Failures retry no sooner than 24 hours and at most three times by default. The workflow records `failed.json`, opens one `build-failure` issue, and closes it after publication. Fix one version and manually rerun `release.yml`, or set `retry_failed` in `batch.yml` to immediately retry the backlog while preserving its attempt counts.
+Failure records, the 24-hour delay, the three-attempt default and `build-failure` issues are processed only during manual workflow runs. Fix one version and manually rerun `release.yml`, or set `retry_failed` in `batch.yml`. To retry only selected packages, set `only` to comma-separated package IDs (for example, `build-tools-33.0.3,platform-tools-32.0.0`) and set `limit` high enough. Existing attempt counts are preserved. Successful publication clears the record and closes the issue.
 
 | Build-tools versions | Native tools |
 |---|---|

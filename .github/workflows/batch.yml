@@ -15,6 +15,10 @@ on:
         type: boolean
         description: Retry failed versions now after a fix
         default: false
+      only:
+        type: string
+        description: Optional comma-separated pending package IDs (set limit high enough)
+        default: ''
 
 permissions: {}
 
@@ -37,9 +41,11 @@ jobs:
           THROUGH: ${{ inputs.through || 0 }}
           LIMIT: ${{ inputs.limit || 6 }}
           RETRY_FAILED: ${{ inputs.retry_failed || false }}
+          ONLY: ${{ inputs.only }}
         run: |
           retry=()
           if [[ "$RETRY_FAILED" == true ]]; then retry+=(--retry-failed); fi
+          if [[ -n "$ONLY" ]]; then retry+=(--only "$ONLY"); fi
           matrix=$(python3 -m packager.batch --limit "$LIMIT" --through "$THROUGH" "${retry[@]}")
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'Release candidates: `%s`\n' "$matrix" >> "$GITHUB_STEP_SUMMARY"

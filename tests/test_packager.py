@@ -11,12 +11,14 @@ import zipfile
 from pathlib import Path
 
 from packager.archive import create, sha256, unpack
-from packager.batch import plan
+from packager.batch import plan, select_only
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
 from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout,
-                             link_protobuf_abseil, omit_optional_project, optional_project_reason,
+                             adapt_host_protobuf, link_protobuf_abseil, omit_optional_project,
+                             optional_project_reason,
+                             patch_abseil_for_googletest,
                              prune_build_tools_optional_libraries, prune_missing_port_sources)
 from packager.upstream import get_official_package
 
@@ -27,6 +29,14 @@ class PackagerTest(unittest.TestCase):
         matrix, skipped = plan(official, {'build-tools-35.0.1'}, {}, 3, ['28.0.0', '28.0.2'])
         self.assertEqual([p['version'] for p in matrix['include']], ['99.0.0', '28.0.2', '21.0.0'])
         self.assertEqual(skipped, {})
+
+    def test_batch_only_selects_requested_pending_packages(self):
+        matrix = {'include': [{'kind': 'build-tools', 'version': '33.0.3'},
+                              {'kind': 'platform-tools', 'version': '32.0.0'}]}
+        self.assertEqual(select_only(matrix, 'platform-tools-32.0.0'),
+                         {'include': [{'kind': 'platform-tools', 'version': '32.0.0'}]})
+        with self.assertRaisesRegex(ValueError, 'not pending'):
+            select_only(matrix, 'build-tools-37.0.0')
 
     def test_failures(self):
         records = {}
@@ -177,6 +187,9 @@ class PackagerTest(unittest.TestCase):
         self.assertIsNone(optional_project_reason('src/abseil-cpp', 'build-tools', 36, 36))
         self.assertIsNone(optional_project_reason('src/abseil-cpp', 'build-tools', 37, 37))
         self.assertIsNotNone(optional_project_reason('src/fmtlib', 'platform-tools', 30, 0))
+        self.assertIsNotNone(optional_project_reason('src/zstd', 'platform-tools', 29, 0))
+        self.assertIsNone(optional_project_reason('src/zstd', 'platform-tools', 30, 0))
+        self.assertIsNotNone(optional_project_reason('src/brotli', 'platform-tools', 25, 0))
 
     def test_missing_optional_project_is_removed_from_cmake_targets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -198,6 +211,38 @@ class PackagerTest(unittest.TestCase):
             (src / 'protobuf/third_party/utf8_range').mkdir(parents=True)
             self.assertFalse(link_protobuf_abseil(src))
             self.assertFalse((src / 'protobuf/third_party/abseil-cpp').exists())
+
+    def test_missing_abseil_config_is_not_patched_as_a_required_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            self.assertFalse(patch_abseil_for_googletest(src))
+            config = src / 'abseil-cpp/CMakeLists.txt'
+            config.parent.mkdir(parents=True)
+            config.write_text('set(GTEST_ROOT /usr/src/googletest)\n')
+            self.assertTrue(patch_abseil_for_googletest(src))
+            self.assertIn('${CMAKE_SOURCE_DIR}/src/googletest', config.read_text())
+
+    def test_host_protobuf_gets_legacy_comparator_and_javamicro_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            proto = Path(directory)
+            java = proto / 'src/google/protobuf/compiler/java/java_file.cc'
+            java.parent.mkdir(parents=True)
+            java.write_text('bool operator ()(const FieldDescriptor* f1, const FieldDescriptor* f2) {\n')
+            main = proto / 'src/google/protobuf/compiler/main.cc'
+            main.parent.mkdir(parents=True, exist_ok=True)
+            main.write_text('#include <google/protobuf/compiler/javamicro/javamicro_generator.h>\n')
+            (proto / 'src/google/protobuf/compiler/javamicro').mkdir()
+            (proto / 'src/google/protobuf/compiler/javamicro/javamicro_generator.cc').touch()
+            cmake = proto / 'cmake/libprotoc.cmake'
+            cmake.parent.mkdir()
+            cmake.write_text('set(libprotoc_files)\nadd_library(libprotoc ${libprotoc_files})\n')
+            adapt_host_protobuf(proto)
+            self.assertIn('f2) const {', java.read_text())
+            text = cmake.read_text()
+            self.assertIn('${CMAKE_CURRENT_LIST_DIR}/../src/google/protobuf/compiler/javamicro/*.cc', text)
+            self.assertEqual(text.count('aide_javamicro_sources'), 2)
+            adapt_host_protobuf(proto)
+            self.assertEqual(cmake.read_text().count('aide_javamicro_sources'), 2)
 
     def test_aapt2_sources_follow_selected_aosp_android_bp(self):
         with tempfile.TemporaryDirectory() as directory:

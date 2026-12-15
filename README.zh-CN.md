@@ -49,12 +49,12 @@ AIDE+ 目前由 `SdkPackageMerge` 把 platform-tools 与 cmdline-tools 当作 bu
 
 `ci.yml` 在 PR 和手动运行时执行标准库单测及索引校验。`release.yml` 在 x86_64 Ubuntu 上构建并检查 ELF，在 ARM64 Ubuntu 的 bionic 容器中冒烟；全部通过后才发布，并从所有公开 Release 重建 `index.json`。它支持手动指定单个组件版本。`batch.yml` 只在手动运行时执行（不设定时任务），积压在之后的手动运行中继续处理。详细结果见 [RESULTS.md](RESULTS.md)。
 
-## 版本发现、就近源码和无人值守回填
+## 版本发现、就近源码和手动回填
 
-- `build-tools` 每批读取 Google `repository2-3.xml` 的 `channel-0` 正式 Linux 包，发现 `21.0.0` 起的全部版本；平台工具读取同一目录并补充 Google 官方修订历史中每个大版本的最后一个正式版。单次最多 6 个版本，构建并发上限为 5，按新到旧持续清空积压。
+- `batch.yml` 只在手动运行时读取 Google `repository2-3.xml` 的 `channel-0` 正式 Linux 包，发现 `21.0.0` 起的全部 build-tools 版本；platform-tools 补充 Google 官方修订历史中每个大版本的最后一个正式版。每次最多 6 个版本，构建并发上限为 5。工作流不设定时任务，也不会自动接力；有积压时再次手动运行。
 - 原生工具自动选择同一大版本内模板版本距离官方版本最近的 AOSP 标签；距离相同时取较新的标签。标签、模板、项目提交、原生工具列表和排除项写入 `aide-source.json`、Release source lock、索引 `source` 和 Release 说明。Java 工具仍从 Google Linux ZIP 取出并校验 SHA-1。
 - build-tools 的 companion 是索引中同大版本已发布的 platform-tools；没有同时代条目时选择已发布的最新稳定版并在索引中如实记录。
-- 失败默认至少间隔 24 小时重试，最多 3 次；随后写入 `failed.json` 并自动建立 `build-failure` issue。修复后可手动重跑单版本 `release.yml`，也可在 `batch.yml` 选择 `retry_failed` 立即重试积压错误；该选项保留每版原有尝试次数。成功发布会清除记录并关闭 issue。
+- 失败记录、24 小时间隔、最多 3 次的普通重试和 `build-failure` issue 都只会在手动运行时处理。修复后可手动重跑单版本 `release.yml`；或运行 `batch.yml` 并启用 `retry_failed`。要只重跑指定包，可设置 `only` 为逗号分隔的包 ID（例如 `build-tools-33.0.3,platform-tools-32.0.0`），并将 `limit` 设为足够大的值。此方式保留每版原有尝试次数。成功发布会清除记录并关闭 issue。
 
 ### 原生工具清单
 

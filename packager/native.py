@@ -71,6 +71,10 @@ def optional_project_reason(path, kind, api, major):
             return f'not used by the {kind} CMake targets at API {api}'
     if path == 'src/fmtlib' and api < 31:
         return f'not used by the selected legacy source targets at API {api}'
+    if kind == 'platform-tools' and path == 'src/zstd' and api < 30:
+        return f'not present in platform-tools targets at API {api}'
+    if kind == 'platform-tools' and path in ('src/brotli', 'src/googletest') and api < 26:
+        return f'not present in platform-tools targets at API {api}'
     return None
 
 
@@ -84,6 +88,7 @@ def sources(work, port, kind, tag, pin, api):
         'src/libziparchive': ('src/core', 'libziparchive'),
         'src/unwinding': ('src/core', 'libbacktrace'),
         'src/adb': ('src/core', 'adb'),
+        'src/mkbootimg': ('src/core', 'mkbootimg'),
     }
     def project(rec):
         path = rec['path']
@@ -114,9 +119,9 @@ def sources(work, port, kind, tag, pin, api):
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
         return path, {'url': url, 'commit': sha, 'tag': selected}
     records = json.loads(manifest.read_text())
-    # mkbootimg is configured only by the omitted `others` directory. Before
-    # Android 10 it lived inside system/core and had no standalone project tag.
-    records = [record for record in records if record['path'] not in ('src/mkbootimg', 'src/avb')]
+    # fastboot needs mkbootimg's bootimg headers even though the port's `others`
+    # build target is omitted. Before Android 10 it lived under system/core.
+    records = [record for record in records if record['path'] != 'src/avb']
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
@@ -381,15 +386,19 @@ def omit_optional_project(port, project):
     lib_cmake = port / 'lib/CMakeLists.txt'
     include_name = {'openscreen': 'libopenscreen.cmake', 'mdnsresponder': 'libmdnssd.cmake',
                     'libusb': 'libusb.cmake'}.get(project)
-    target_name = {'openscreen': 'libopenscreen', 'mdnsresponder': 'libmdnssd',
-                   'libusb': 'libusb', 'fmtlib': 'fmt::fmt'}.get(project)
-    if include_name or target_name:
+    targets = {'openscreen': {'libopenscreen'}, 'mdnsresponder': {'libmdnssd'},
+                'libusb': {'libusb'}, 'fmtlib': {'fmt::fmt'}, 'brotli': {
+                    'brotlicommon', 'brotlidec', 'brotlienc', 'brotlicommon-static',
+                    'brotlidec-static', 'brotlienc-static'}, 'googletest': {'gtest', 'gmock'}}
+    target_names = targets.get(project, set())
+    if include_name or target_names:
         lib_cmake.write_text(''.join(line for line in lib_cmake.read_text().splitlines(True)
                                      if not include_name or f'include({include_name})' not in line))
-    if target_name:
+    if target_names:
         for cmake in port.rglob('*.cmake'):
             cmake.write_text(''.join(line for line in cmake.read_text().splitlines(True)
-                                     if line.strip() != target_name and
+                                     if line.strip() not in target_names and
+                                     not (project == 'brotli' and line.strip() == '${SRC}/brotli/c/include') and
                                      not (project == 'fmtlib' and line.strip() == '${SRC}/fmtlib/include')))
 
 
@@ -403,6 +412,46 @@ def link_protobuf_abseil(src):
         bundled.symlink_to(abseil)
         return True
     return False
+
+
+def patch_abseil_for_googletest(src):
+    """Use the checked-out GoogleTest tree when old Abseil configs require it."""
+    path = Path(src) / 'abseil-cpp/CMakeLists.txt'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    patched = text.replace('/usr/src/googletest', '${CMAKE_SOURCE_DIR}/src/googletest')
+    if patched != text:
+        path.write_text(patched, encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_host_protobuf(proto):
+    """Patch older host protoc source/CMake gaps from the selected AOSP tree."""
+    proto = Path(proto)
+    comparator = proto / 'src/google/protobuf/compiler/java/java_file.cc'
+    if comparator.is_file():
+        text = comparator.read_text(encoding='utf-8')
+        text = text.replace('bool operator ()(const FieldDescriptor* f1, const FieldDescriptor* f2) {',
+                            'bool operator ()(const FieldDescriptor* f1, const FieldDescriptor* f2) const {')
+        comparator.write_text(text, encoding='utf-8', newline='\n')
+    main = proto / 'src/google/protobuf/compiler/main.cc'
+    generator = proto / 'src/google/protobuf/compiler/javamicro/javamicro_generator.cc'
+    cmake = proto / 'cmake/libprotoc.cmake'
+    if not (main.is_file() and generator.is_file() and cmake.is_file()):
+        return
+    main_text = main.read_text(encoding='utf-8')
+    if 'javamicro_generator.h' not in main_text:
+        return
+    text = cmake.read_text(encoding='utf-8')
+    if 'compiler/javamicro/' in text:
+        return
+    anchor = 'add_library(libprotoc'
+    require(anchor in text, 'protobuf CMake has no libprotoc target for javamicro sources')
+    injection = ('file(GLOB aide_javamicro_sources '
+                 '${CMAKE_CURRENT_LIST_DIR}/../src/google/protobuf/compiler/javamicro/*.cc)\n'
+                 'list(APPEND libprotoc_files ${aide_javamicro_sources})\n')
+    cmake.write_text(text.replace(anchor, injection + anchor, 1), encoding='utf-8', newline='\n')
 
 
 def adapt_port(port, kind, version, omitted_projects=()):
@@ -432,7 +481,6 @@ def adapt_port(port, kind, version, omitted_projects=()):
             root_cmake = (port / 'CMakeLists.txt').read_text()
             if line in root_cmake:
                 replace('CMakeLists.txt', line, '')
-        omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
         prune_build_tools_optional_libraries(port)
     if not (src / 'zstd').exists():
         for target in ('platform-tools/adb.cmake', 'platform-tools/fastboot.cmake',
@@ -472,8 +520,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         replace('CMakeLists.txt', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
     if not (src / 'expat/expat/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/expat/expat EXCLUDE', 'src/expat EXCLUDE')
-    replace('CMakeLists.txt', 'add_subdirectory(src/googletest EXCLUDE_FROM_ALL)',
-            'if(NOT TARGET gtest)\n    add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\nendif()')
+    if 'googletest' not in omitted_projects:
+        replace('CMakeLists.txt', 'add_subdirectory(src/googletest EXCLUDE_FROM_ALL)',
+                'if(NOT TARGET gtest)\n    add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\nendif()')
     if major >= 36:
         replace('build-tools/aapt2.cmake', 'set(INCLUDES',
                 'set(INCLUDES\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
@@ -612,6 +661,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
             f'AOSP template {source_version} != selected mapping {mapping["template"]}')
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
+    adapt_host_protobuf(proto)
     # AOSP sometimes checks out Abseil next to protobuf instead of as its
     # submodule. Older trees can omit Abseil entirely; don't create a dangling link.
     link_protobuf_abseil(src)
@@ -635,8 +685,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         agent(work, src, protoc)
     for path in (src / 'base/tools/aapt2').glob('*.proto'):
         path.write_text(path.read_text().replace('frameworks/base/tools/aapt2/', ''))
-    absl = src / 'abseil-cpp/CMakeLists.txt'
-    absl.write_text(absl.read_text().replace('/usr/src/googletest', '${CMAKE_SOURCE_DIR}/src/googletest'))
+    patch_abseil_for_googletest(src)
     gtest = src / 'boringssl/src/third_party/googletest'
     if gtest.parent.exists() and not gtest.exists():
         gtest.symlink_to(src / ('googletest/googletest' if not (src / 'boringssl/CMakeLists.txt').exists() else 'googletest'))
