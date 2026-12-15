@@ -1,184 +1,184 @@
 {
   "build-tools-26.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:21:40.644096+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:56:26.414150+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
     "manual": true
   },
   "build-tools-26.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:21:34.683103+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:56:30.339790+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
     "manual": true
   },
   "build-tools-26.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:21:32.617310+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:55:57.392308+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
     "manual": true
   },
   "build-tools-26.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T12:20:35.389344+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:54:58.382185+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
     "manual": true
   },
   "build-tools-27.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:19:45.554152+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:54:19.873957+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.1.0_r81",
     "manual": true
   },
   "build-tools-27.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:19:39.236243+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:54:33.096145+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.1.0_r81",
     "manual": true
   },
   "build-tools-27.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:18:58.803752+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:53:43.727553+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.1.0_r81",
     "manual": true
   },
   "build-tools-27.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T12:18:27.204796+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:53:15.386678+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.1.0_r81",
     "manual": true
   },
   "build-tools-28.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:18:02.024783+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:52:29.407067+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r61",
     "manual": true
   },
   "build-tools-28.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:17:40.478131+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:52:40.347902+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r61",
     "manual": true
   },
   "build-tools-28.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:17:20.206881+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:51:57.335800+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r30",
     "manual": true
   },
   "build-tools-28.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T12:16:46.590231+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:50:51.126821+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r47",
     "manual": true
   },
   "build-tools-29.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:15:38.478886+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:50:42.324450+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
     "manual": true
   },
   "build-tools-29.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:15:25.557829+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:50:29.681096+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
     "manual": true
   },
   "build-tools-29.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:14:34.342833+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:50:04.933868+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
     "manual": true
   },
   "build-tools-29.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T12:14:12.371411+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:49:33.493508+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r45",
     "manual": true
   },
   "build-tools-30.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:12:59.429420+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:48:35.390961+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r25",
     "manual": true
   },
   "build-tools-30.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:12:11.214780+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:48:38.026887+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r25",
     "manual": true
   },
   "build-tools-30.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:12:04.015803+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:48:00.597984+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r23",
     "manual": true
   },
   "build-tools-30.0.3": {
-    "attempts": 4,
-    "date": "2026-12-15T12:11:59.039797+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 5,
+    "date": "2026-12-15T12:47:35.347091+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r48",
     "manual": true
   },
   "build-tools-31.0.0": {
-    "attempts": 4,
-    "date": "2026-12-15T12:10:07.436532+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
+    "attempts": 5,
+    "date": "2026-12-15T12:46:25.006000+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-32.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:09:44.020159+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-32.0.0/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
+    "attempts": 4,
+    "date": "2026-12-15T12:45:40.921379+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-33.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:07:55.396651+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::Ref(aapt::StringPool::Ref const&)",
+    "attempts": 4,
+    "date": "2026-12-15T12:43:58.692086+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-33.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:07:40.227074+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::Ref(aapt::StringPool::Ref const&)",
+    "attempts": 4,
+    "date": "2026-12-15T12:43:53.045515+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-33.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:13:16.238405+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::~Ref()",
+    "attempts": 4,
+    "date": "2026-12-15T12:44:04.218904+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-33.0.3": {
-    "attempts": 10,
-    "date": "2026-12-15T12:08:10.148159+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::operator*() const",
+    "attempts": 11,
+    "date": "2026-12-15T12:43:25.367375+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-37.0.0": {
@@ -189,65 +189,65 @@
     "manual": false
   },
   "platform-tools-24.0.4": {
-    "attempts": 3,
-    "date": "2026-12-15T12:23:17.994672+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:58:00.774027+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-7.0.0_r36",
     "manual": true
   },
   "platform-tools-25.0.5": {
-    "attempts": 3,
-    "date": "2026-12-15T12:22:32.048811+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:57:10.114075+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-7.1.2_r39",
     "manual": true
   },
   "platform-tools-26.0.2": {
-    "attempts": 3,
-    "date": "2026-12-15T12:21:13.479198+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:55:31.592995+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
     "manual": true
   },
   "platform-tools-27.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:19:27.327405+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:53:44.820628+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.1.0_r81",
     "manual": true
   },
   "platform-tools-28.0.2": {
-    "attempts": 4,
-    "date": "2026-12-15T12:16:38.021797+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 5,
+    "date": "2026-12-15T12:51:59.958770+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r61",
     "manual": true
   },
   "platform-tools-29.0.6": {
-    "attempts": 3,
-    "date": "2026-12-15T12:14:06.439281+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:48:49.261635+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/platform-tools-29.0.6",
     "manual": true
   },
   "platform-tools-30.0.5": {
-    "attempts": 3,
-    "date": "2026-12-15T12:09:47.128948+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:46:03.416601+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/platform-tools-30.0.5",
     "manual": true
   },
   "platform-tools-31.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T12:10:37.666412+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:46:40.716923+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-31.0.3/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
     "manual": true
   },
   "platform-tools-32.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T12:07:15.532801+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T12:46:42.496173+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
     "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-32.0.0/native/port/src/core/fastboot/bootimg_utils.h:31:10: fatal error: 'bootimg.h' file not found",
     "manual": true
   }
