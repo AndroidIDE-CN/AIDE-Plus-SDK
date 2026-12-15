@@ -486,6 +486,48 @@
       ]
     },
     {
+      "id": "build-tools-24.0.1",
+      "kind": "build-tools",
+      "version": "24.0.1",
+      "label": "Build Tools 24.0.1",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-24.0.1/build-tools-24.0.1-aarch64-linux-android.tar.xz",
+      "sha256": "4db0a274ae27cc7e6259fc3b0e94f67aedd3469f38261de4a335a7413570c828",
+      "size": 21381088,
+      "archiveRoot": "build-tools-24.0.1",
+      "minApi": 28,
+      "expandedSize": 53384858,
+      "prerelease": false,
+      "source": "原生工具由 android-7.0.0_r36 构建（AOSP 模板 24.0.0），Java 来自 Google 24.0.1；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-7.0.0_r36",
+        "template": "24.0.0",
+        "native": [
+          "aapt",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-24.0.1/sources-lock-build-tools-24.0.1.json",
+          "sha256": "1e2dc0066c812c5a6806ffe62f1210c26c3b855136af062e2238cc633ee5090e"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r24.0.1-linux.zip",
+          "sha1": "84f18c392919a074fcbb9b1d967984e6b2fef8b4",
+          "size": 48936286
+        }
+      },
+      "build": {
+        "packager": "b4af215dcb053b8e0b12e125ba4bfac269b157a2",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-37.0.3"
+      ]
+    },
+    {
       "id": "build-tools-21.0.0",
       "kind": "build-tools",
       "version": "21.0.0",
