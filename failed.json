@@ -1,4 +1,11 @@
 {
+  "build-tools-21.0.0": {
+    "attempts": 1,
+    "date": "2026-12-15T02:05:45.509381+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49442929207/attempts/1",
+    "reason": "smoke: ERROR: Failed structural verification of 'dex/classes.dex'",
+    "manual": false
+  },
   "build-tools-35.0.0": {
     "attempts": 1,
     "date": "2026-12-15T01:54:37.784571+00:00",
