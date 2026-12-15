@@ -91,9 +91,9 @@
     "manual": false
   },
   "build-tools-28.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T10:47:12.488945+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "attempts": 2,
+    "date": "2026-12-15T11:54:03.978830+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r47",
     "manual": false
   },
