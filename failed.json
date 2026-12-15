@@ -224,9 +224,9 @@
     "manual": true
   },
   "platform-tools-29.0.6": {
-    "attempts": 5,
-    "date": "2026-12-15T13:36:49.121872+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49551374099/attempts/1",
+    "attempts": 6,
+    "date": "2026-12-15T14:34:05.456256+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/platform-tools-29.0.6",
     "manual": true
   },
