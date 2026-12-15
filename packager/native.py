@@ -83,6 +83,9 @@ def sources(work, port, tag, pin):
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
         return path, {'url': url, 'commit': sha, 'tag': selected}
     records = json.loads(manifest.read_text())
+    # mkbootimg is configured only by the omitted `others` directory. Before
+    # Android 10 it lived inside system/core and had no standalone project tag.
+    records = [record for record in records if record['path'] != 'src/mkbootimg']
     if tag.startswith('android-') and int(tag.split('-')[1].split('.')[0]) >= 17:
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -252,6 +255,33 @@ def prune_missing_port_sources(port):
     return removed
 
 
+def adapt_dependency_layout(port):
+    """Use build definitions present in the selected tree, never newer sources."""
+    port = Path(port)
+    src = port / 'src'
+    root = port / 'CMakeLists.txt'
+    text = root.read_text()
+    for project, alternatives in {
+        'pcre': ('pcre/dist2',),
+        'lz4/build/cmake': ('lz4/contrib/cmake_unofficial',),
+    }.items():
+        if not (src / project / 'CMakeLists.txt').is_file():
+            replacement = next((p for p in alternatives if (src / p / 'CMakeLists.txt').is_file()), None)
+            require(replacement is not None, f'no CMake entry point in selected source {project}')
+            text = text.replace(f'add_subdirectory(src/{project} EXCLUDE_FROM_ALL)',
+                                f'add_subdirectory(src/{replacement} EXCLUDE_FROM_ALL)')
+    # AOSP's older zopfli tree only supplies Android.bp/Android.mk. The library
+    # consists of the C units in src/zopfli except the command-line frontend.
+    if not (src / 'zopfli/CMakeLists.txt').is_file():
+        library = ('file(GLOB AIDE_ZOPFLI_SOURCES ${SRC}/zopfli/src/zopfli/*.c)\n'
+                   'list(FILTER AIDE_ZOPFLI_SOURCES EXCLUDE REGEX "zopfli_bin[.]c$")\n'
+                   'add_library(libzopfli STATIC ${AIDE_ZOPFLI_SOURCES})\n'
+                   'target_include_directories(libzopfli PUBLIC ${SRC}/zopfli/src)')
+        require((src / 'zopfli/src/zopfli/zopfli_lib.c').is_file(), 'missing selected zopfli sources')
+        text = text.replace('add_subdirectory(src/zopfli EXCLUDE_FROM_ALL)', library)
+    root.write_text(text)
+
+
 def adapt_port(port, kind, version):
     """Select the Android.bp source layout independently of the CMake port tag."""
     src = port / 'src'
@@ -271,6 +301,7 @@ def adapt_port(port, kind, version):
     # Don't configure unrelated executables: they can require other projects.
     other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
     omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
+    adapt_dependency_layout(port)
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
@@ -420,6 +451,8 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
             absl_dir.symlink_to(src / 'abseil-cpp')
     run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
+        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', '-DPCRE2_BUILD_TESTS=OFF',
+        '-DPCRE2_BUILD_PCRE2GREP=OFF', '-DLZ4_BUILD_CLI=OFF', '-DLZ4_BUILD_LEGACY_LZ4C=OFF',
         f'-DFETCHCONTENT_SOURCE_DIR_ABSL={src}/abseil-cpp',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1')
     run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
