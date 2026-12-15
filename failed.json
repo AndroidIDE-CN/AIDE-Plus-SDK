@@ -1,8 +1,64 @@
 {
   "build-tools-21.0.0": {
-    "attempts": 2,
-    "date": "2026-12-15T03:09:33.218272+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451115825/attempts/1",
+    "attempts": 3,
+    "date": "2026-12-15T03:14:44.557411+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452191652/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": true
+  },
+  "build-tools-21.0.1": {
+    "attempts": 1,
+    "date": "2026-12-15T03:16:55.723507+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-21.0.2": {
+    "attempts": 1,
+    "date": "2026-12-15T03:16:27.116660+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-21.1.0": {
+    "attempts": 1,
+    "date": "2026-12-15T03:16:31.792945+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-21.1.1": {
+    "attempts": 1,
+    "date": "2026-12-15T03:15:38.711419+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-21.1.2": {
+    "attempts": 1,
+    "date": "2026-12-15T03:15:36.708853+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-22.0.0": {
+    "attempts": 1,
+    "date": "2026-12-15T03:15:01.433443+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-22.0.1": {
+    "attempts": 1,
+    "date": "2026-12-15T03:14:39.972450+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
+    "reason": "build: clang: error: no such file or directory: '('",
+    "manual": false
+  },
+  "build-tools-23.0.0": {
+    "attempts": 1,
+    "date": "2026-12-15T03:14:33.400300+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
     "reason": "build: clang: error: no such file or directory: '('",
     "manual": false
   },
@@ -84,16 +140,16 @@
     "manual": false
   },
   "build-tools-35.0.0": {
-    "attempts": 3,
-    "date": "2026-12-15T03:05:02.803542+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49450553270/attempts/1",
+    "attempts": 4,
+    "date": "2026-12-15T03:16:48.997707+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452173234/attempts/1",
     "reason": "build: ld.lld: error: undefined symbol: vtable for aapt::FlagDisabledResourceRemover",
     "manual": true
   },
   "build-tools-35.0.1": {
-    "attempts": 5,
-    "date": "2026-12-15T03:03:11.111549+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49450563976/attempts/1",
+    "attempts": 6,
+    "date": "2026-12-15T03:14:37.562565+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451111194/attempts/1",
     "reason": "build: ld.lld: error: undefined symbol: vtable for aapt::FlagDisabledResourceRemover",
     "manual": true
   },
