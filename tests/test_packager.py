@@ -15,7 +15,7 @@ from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import adapt_aapt2_flag_remover, prune_missing_port_sources
+from packager.native import adapt_aapt2_flag_remover, adapt_dependency_layout, prune_missing_port_sources
 from packager.upstream import get_official_package
 
 
@@ -116,6 +116,26 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('bison_target(Parser ${SRC}/project/parser.yy ${SRC}/project/parser.cpp)', cmake.read_text())
             self.assertIn('flex_target(Scanner ${SRC}/project/scanner.ll ${SRC}/project/scanner.cpp)', cmake.read_text())
             self.assertEqual(upstream.read_text(), '${SRC}/upstream-owned.cpp')
+
+    def test_dependency_layout_uses_legacy_source_entry_points(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            for path in ('pcre/dist2', 'lz4/contrib/cmake_unofficial'):
+                cmake = port / 'src' / path / 'CMakeLists.txt'
+                cmake.parent.mkdir(parents=True)
+                cmake.touch()
+            zopfli = port / 'src/zopfli/src/zopfli'
+            zopfli.mkdir(parents=True)
+            (zopfli / 'zopfli_lib.c').touch()
+            root = port / 'CMakeLists.txt'
+            root.write_text('add_subdirectory(src/pcre EXCLUDE_FROM_ALL)\n'
+                            'add_subdirectory(src/lz4/build/cmake EXCLUDE_FROM_ALL)\n'
+                            'add_subdirectory(src/zopfli EXCLUDE_FROM_ALL)\n')
+            adapt_dependency_layout(port)
+            text = root.read_text()
+            self.assertIn('add_subdirectory(src/pcre/dist2 EXCLUDE_FROM_ALL)', text)
+            self.assertIn('add_subdirectory(src/lz4/contrib/cmake_unofficial EXCLUDE_FROM_ALL)', text)
+            self.assertIn('add_library(libzopfli STATIC ${AIDE_ZOPFLI_SOURCES})', text)
 
     def test_archive_rejects_traversal_and_links(self):
         with tempfile.TemporaryDirectory() as directory:
