@@ -58,8 +58,8 @@ def revision(text, api):
     return revisions[0].strip().replace('${PLATFORM_SDK_VERSION}', str(api))
 
 
-def nearest_project_tag(requested, available):
-    """Use the requested AOSP tag or the closest older tag in its major line."""
+def nearest_project_tag(requested, available, api_levels=None):
+    """Use the nearest compatible project tag, preferring the matching SDK API line."""
     available = set(available)
     if requested in available:
         return requested
@@ -80,7 +80,21 @@ def nearest_project_tag(requested, available):
                 key = version_key(match[1])
                 if key[0] == target[0] and key <= target:
                     candidates.append((key, tag))
-        return max(candidates)[1] if candidates else requested
+        if candidates:
+            return max(candidates)[1]
+        # Project repositories often carry Android release tags instead of
+        # platform-tools tags. Match the component's API level to its Android
+        # release line before declaring that a project source is unavailable.
+        if api_levels:
+            releases = {release for release, api in api_levels.items() if api == target[0]}
+            android_candidates = []
+            for tag in available:
+                if match := ANDROID.fullmatch(tag):
+                    key = tuple(map(int, match.groups()))
+                    if key[:2] in releases:
+                        android_candidates.append((key, tag))
+            return max(android_candidates)[1] if android_candidates else requested
+        return requested
     return requested
 
 

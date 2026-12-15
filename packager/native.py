@@ -17,7 +17,8 @@ from . import API, CONFIG, TOOLS, require, write_json
 from .batch import platform_versions
 from .build import _audit_official_native_inventory
 from .sdk import _fetch
-from .sources import ANDROID, PLATFORM, candidates, nearest, nearest_project_tag, revision, TEMPLATES, version_key
+from .sources import (ANDROID, PLATFORM, LEVELS, api_levels, candidates, nearest, nearest_project_tag,
+                      page, revision, TEMPLATES, version_key)
 from .upstream import get_official_package, repository_packages
 
 PORT = 'https://github.com/lzhiyong/android-sdk-tools.git'
@@ -61,9 +62,22 @@ def fetch(url, dest, ref, sparse=()):
             time.sleep(10 * (attempt + 1))
 
 
-def sources(work, port, tag, pin):
+def optional_project_reason(path, kind, api, major):
+    """Return why a project from the modern CMake port is outside this build."""
+    if kind == 'build-tools' and path in ('src/openscreen', 'src/mdnsresponder', 'src/libusb'):
+        return 'platform-tools-only project omitted from a build-tools build'
+    if path in ('src/openscreen', 'src/abseil-cpp'):
+        if api < 31 or (kind == 'build-tools' and major < 36):
+            return f'not used by the {kind} CMake targets at API {api}'
+    if path == 'src/fmtlib' and api < 31:
+        return f'not used by the selected legacy source targets at API {api}'
+    return None
+
+
+def sources(work, port, kind, tag, pin, api):
     fetch(PORT, port, pin)
     manifest = port / ('repository.json' if (port / 'repository.json').exists() else 'repos.json')
+    levels = api_levels(page(LEVELS))
     aliases = {
         'src/libbase': ('src/core', 'base'),
         'src/logging': ('src/core', 'liblog'),
@@ -81,14 +95,24 @@ def sources(work, port, tag, pin):
         require(url.startswith('https://android.googlesource.com/platform/') or url == 'https://github.com/madler/zlib', url)
         ref = rec.get('branch', tag)
         require(ref == tag or (url.endswith('/zlib') and ref == 'v1.3.1'), ref)
+        android_version = ANDROID.fullmatch(ref)
+        android_major = int(android_version[1]) if android_version else 99
+        if reason := optional_project_reason(path, kind, api, android_major):
+            project_name = path.removeprefix('src/')
+            return path, {'url': url, 'tag': ref, 'commit': '', 'omitted': reason,
+                          'omittedProject': project_name}
         selected = ref
         if ANDROID.fullmatch(ref) or PLATFORM.fullmatch(ref):
             refs = subprocess.check_output(['git', 'ls-remote', '--tags', '--refs', url], text=True)
             available = {line.split('refs/tags/', 1)[1] for line in refs.splitlines()
                          if 'refs/tags/' in line}
-            selected = nearest_project_tag(ref, available)
+            selected = nearest_project_tag(ref, available, levels)
             if selected not in available and path in aliases:
                 return path, {'url': url, 'tag': selected, 'commit': '', 'alias': aliases[path]}
+            if selected not in available and (reason := optional_project_reason(
+                    path, kind, api, android_major)):
+                return path, {'url': url, 'tag': selected, 'commit': '', 'omitted': reason,
+                              'omittedProject': path.removeprefix('src/')}
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
         return path, {'url': url, 'commit': sha, 'tag': selected}
     records = json.loads(manifest.read_text())
@@ -341,10 +365,42 @@ def adapt_dependency_layout(port, include_compression=True):
     root.write_text(text)
 
 
-def adapt_port(port, kind, version):
+def prune_build_tools_optional_libraries(port):
+    """Drop compression links that build-tools do not fetch, keeping libincfs."""
+    for target in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
+        path = Path(port) / 'build-tools' / target
+        lines = path.read_text().splitlines(True)
+        path.write_text(''.join(line for line in lines
+                                if not line.strip().endswith(('lz4_static', 'libzstd_static'))))
+
+
+def omit_optional_project(port, project):
+    """Remove one unused port project and its target references when absent."""
+    port = Path(port)
+    root = port / 'CMakeLists.txt'
+    root.write_text(''.join(line for line in root.read_text().splitlines(True)
+                            if f'add_subdirectory(src/{project} ' not in line))
+    lib_cmake = port / 'lib/CMakeLists.txt'
+    include_name = {'openscreen': 'libopenscreen.cmake', 'mdnsresponder': 'libmdnssd.cmake',
+                    'libusb': 'libusb.cmake'}.get(project)
+    target_name = {'openscreen': 'libopenscreen', 'mdnsresponder': 'libmdnssd',
+                   'libusb': 'libusb', 'fmtlib': 'fmt::fmt'}.get(project)
+    if include_name or target_name:
+        lib_cmake.write_text(''.join(line for line in lib_cmake.read_text().splitlines(True)
+                                     if not include_name or f'include({include_name})' not in line))
+    if target_name:
+        for cmake in port.rglob('*.cmake'):
+            cmake.write_text(''.join(line for line in cmake.read_text().splitlines(True)
+                                     if line.strip() != target_name and
+                                     not (project == 'fmtlib' and line.strip() == '${SRC}/fmtlib/include')))
+
+
+def adapt_port(port, kind, version, omitted_projects=()):
     """Select the Android.bp source layout independently of the CMake port tag."""
     src = port / 'src'
     major = int(version.split('.')[0])
+    for project in omitted_projects:
+        omit_optional_project(port, project)
 
     def replace(name, old, new):
         path = port / name
@@ -367,8 +423,7 @@ def adapt_port(port, kind, version):
             if line in root_cmake:
                 replace('CMakeLists.txt', line, '')
         omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
-        for target in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
-            omit('build-tools/' + target, 'lz4_static', 'libzstd_static', 'libincfs')
+        prune_build_tools_optional_libraries(port)
     if not (src / 'zstd').exists():
         for target in ('platform-tools/adb.cmake', 'platform-tools/fastboot.cmake',
                        'platform-tools/f2fs-tools.cmake', 'platform-tools/e2fsprogs.cmake'):
@@ -587,7 +642,9 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
                 run(*cmd, cwd=cwd)
                 break
     compat(src)
-    adapt_port(port, kind, version)
+    omitted_projects = {project['omittedProject'] for project in mapping.get('projects', {}).values()
+                        if project.get('omittedProject')}
+    adapt_port(port, kind, version, omitted_projects)
     build = work / 'target'
     flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error'
     if int(version.split('.')[0]) < 36:
@@ -642,7 +699,7 @@ if __name__ == '__main__':
         projects = legacy_sources(work / 'port/src', lock['tag'], major, fetch)
     else:
         lock['port'] = pin
-        projects = sources(work, work / 'port', lock['tag'], pin)
+        projects = sources(work, work / 'port', kind, lock['tag'], pin, mapping['api'])
     lock['projects'] = projects
     template = work / 'port/src/development' / TEMPLATES[kind]
     require(projects['src/development']['commit'] == lock['development'] and
@@ -653,4 +710,4 @@ if __name__ == '__main__':
     if legacy:
         build_legacy(work, lock, ndk, jobs)
     else:
-        configure(work, kind, version, ndk, jobs, lock['native'], mapping)
+        configure(work, kind, version, ndk, jobs, lock['native'], lock)

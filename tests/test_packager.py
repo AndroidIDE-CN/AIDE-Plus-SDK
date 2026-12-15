@@ -15,7 +15,9 @@ from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout, prune_missing_port_sources
+from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout,
+                             omit_optional_project, optional_project_reason,
+                             prune_build_tools_optional_libraries, prune_missing_port_sources)
 from packager.upstream import get_official_package
 
 
@@ -56,6 +58,10 @@ class PackagerTest(unittest.TestCase):
         self.assertEqual(nearest_project_tag('platform-tools-29.0.6',
                                              ['platform-tools-29.0.5', 'platform-tools-30.0.0']),
                          'platform-tools-29.0.5')
+        self.assertEqual(nearest_project_tag('platform-tools-33.0.3',
+                                             ['android-13.0.0_r1', 'android-14.0.0_r1'],
+                                             {(13, 0): 33, (14, 0): 34}),
+                         'android-13.0.0_r1')
         self.assertEqual(nearest_project_tag('android-11.0.0_r48', []), 'android-11.0.0_r48')
         choice = {'tag': 'android-9.0.0_r61', 'template': '28.0.0 rc1'}
         self.assertEqual(nearest('28.0.2', [choice]), choice)
@@ -145,6 +151,45 @@ class PackagerTest(unittest.TestCase):
             (legacy / 'CMakeLists.txt').write_text('add_subdirectory(src/pcre EXCLUDE_FROM_ALL)\n'
                                                   'add_subdirectory(src/lz4/build/cmake EXCLUDE_FROM_ALL)\n')
             adapt_dependency_layout(legacy, include_compression=False)
+
+    def test_build_tools_drop_only_unavailable_compression_libraries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            for filename in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
+                cmake = port / 'build-tools' / filename
+                cmake.parent.mkdir(parents=True, exist_ok=True)
+                cmake.write_text('target_link_libraries(tool\n'
+                                 '    lz4_static\n'
+                                 '    libzstd_static\n'
+                                 '    libincfs\n'
+                                 ')\n')
+            prune_build_tools_optional_libraries(port)
+            for filename in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
+                text = (port / 'build-tools' / filename).read_text()
+                self.assertNotIn('lz4_static', text)
+                self.assertNotIn('libzstd_static', text)
+                self.assertIn('libincfs', text)
+
+    def test_optional_source_dependencies_follow_sdk_api(self):
+        self.assertIsNotNone(optional_project_reason('src/openscreen', 'platform-tools', 30, 0))
+        self.assertIsNone(optional_project_reason('src/openscreen', 'platform-tools', 31, 0))
+        self.assertIsNotNone(optional_project_reason('src/abseil-cpp', 'build-tools', 35, 35))
+        self.assertIsNone(optional_project_reason('src/abseil-cpp', 'build-tools', 36, 36))
+        self.assertIsNotNone(optional_project_reason('src/fmtlib', 'platform-tools', 30, 0))
+
+    def test_missing_optional_project_is_removed_from_cmake_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            (port / 'lib').mkdir()
+            (port / 'platform-tools').mkdir()
+            (port / 'CMakeLists.txt').write_text('add_subdirectory(src/openscreen EXCLUDE_FROM_ALL)\n'
+                                                  'add_subdirectory(src/core EXCLUDE_FROM_ALL)\n')
+            (port / 'lib/CMakeLists.txt').write_text('include(libopenscreen.cmake)\ninclude(libbase.cmake)\n')
+            (port / 'platform-tools/adb.cmake').write_text('target_link_libraries(adb\n    libopenscreen\n)\n')
+            omit_optional_project(port, 'openscreen')
+            self.assertNotIn('openscreen', (port / 'CMakeLists.txt').read_text())
+            self.assertNotIn('libopenscreen.cmake', (port / 'lib/CMakeLists.txt').read_text())
+            self.assertNotIn('libopenscreen', (port / 'platform-tools/adb.cmake').read_text())
 
     def test_aapt2_sources_follow_selected_aosp_android_bp(self):
         with tempfile.TemporaryDirectory() as directory:
