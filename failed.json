@@ -238,9 +238,9 @@
     "manual": true
   },
   "platform-tools-31.0.3": {
-    "attempts": 5,
-    "date": "2026-12-15T13:34:20.820362+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49551374099/attempts/1",
+    "attempts": 6,
+    "date": "2026-12-15T14:30:42.667713+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
     "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-31.0.3/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
     "manual": true
   },
