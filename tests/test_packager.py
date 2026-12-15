@@ -15,7 +15,7 @@ from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import adapt_aapt2_flag_remover
+from packager.native import adapt_aapt2_flag_remover, prune_missing_port_sources
 from packager.upstream import get_official_package
 
 
@@ -83,6 +83,26 @@ class PackagerTest(unittest.TestCase):
             self.assertEqual(sha256(first), sha256(second))
             unpack(first, root / 'out')
             self.assertEqual((root / 'out/pkg/a/x').read_bytes(), b'x')
+
+    def test_port_keeps_present_sources_and_generated_variables(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            (port / 'lib').mkdir()
+            (port / 'src/project').mkdir(parents=True)
+            (port / 'src/project/old.cpp').write_text('existing implementation')
+            upstream = port / 'src/project/CMakeLists.txt'
+            upstream.write_text('${SRC}/upstream-owned.cpp')
+            cmake = port / 'lib/example.cmake'
+            cmake.write_text('add_library(example STATIC\n'
+                             ' ${SRC}/project/old.cpp\n'
+                             ' ${SRC}/project/new.cpp\n'
+                             ' ${GENERATED_SOURCES}\n)\n')
+            removed = prune_missing_port_sources(port)
+            self.assertEqual(removed, [('lib/example.cmake', 'project/new.cpp')])
+            self.assertIn('${SRC}/project/old.cpp', cmake.read_text())
+            self.assertNotIn('${SRC}/project/new.cpp', cmake.read_text())
+            self.assertIn('${GENERATED_SOURCES}', cmake.read_text())
+            self.assertEqual(upstream.read_text(), '${SRC}/upstream-owned.cpp')
 
     def test_archive_rejects_traversal_and_links(self):
         with tempfile.TemporaryDirectory() as directory:

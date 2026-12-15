@@ -201,6 +201,41 @@ def adapt_aapt2_flag_remover(src, cmake_file):
     return remover
 
 
+def prune_missing_port_sources(port):
+    """Drop optional CMake sources absent from the selected AOSP release tag.
+
+    The checked-in standalone build port evolves faster than some Android source
+    tags.  Keep using the actual selected AOSP tree and remove only literal
+    ``${SRC}`` C/C++ source-file arguments that do not exist in that tree; a
+    subsequent configure/build still fails if a required target has no usable
+    implementation or symbols.
+    """
+    port = Path(port)
+    src = port / 'src'
+    source = re.compile(r'\$\{SRC\}/([A-Za-z0-9_./+-]+\.(?:c|cc|cpp|cxx|s|S|asm))\b')
+    removed = []
+    definitions = [port / 'CMakeLists.txt']
+    for directory in ('lib', 'build-tools', 'platform-tools'):
+        definitions.extend((port / directory).glob('*.cmake'))
+        definitions.extend((port / directory).glob('CMakeLists.txt'))
+    for cmake in sorted(definitions):
+        if not cmake.is_file():
+            continue
+        text = cmake.read_text(encoding='utf-8')
+
+        def keep(match):
+            relative = match.group(1)
+            if (src / relative).is_file():
+                return match.group(0)
+            removed.append((cmake.relative_to(port).as_posix(), relative))
+            return ''
+
+        updated = source.sub(keep, text)
+        if updated != text:
+            cmake.write_text(updated, encoding='utf-8', newline='\n')
+    return removed
+
+
 def adapt_port(port, kind, version):
     """Select the Android.bp source layout independently of the CMake port tag."""
     src = port / 'src'
@@ -342,6 +377,10 @@ def adapt_port(port, kind, version):
         number = src / 'soong/cc/libbuildversion/libbuildversion.cpp'
         replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
                 f'soong_build_number[128] = "{version}"')
+    missing = prune_missing_port_sources(port)
+    if missing:
+        print('Omitted sources absent from selected AOSP tag:', ', '.join(
+            f'{file}:{source}' for file, source in missing), flush=True)
 
 
 def configure(work, kind, version, ndk, jobs, tools, mapping=None):
