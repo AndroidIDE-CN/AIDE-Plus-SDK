@@ -226,13 +226,20 @@ class PackagerTest(unittest.TestCase):
                     'assets': [{'name': tag + '-aarch64-linux-android.tar.xz',
                                 'digest': 'sha256:' + 'a' * 64, 'size': 1}],
                     'body': '<!-- aide-plus-sdk: ' + json.dumps({
-                        'package': {'kind': kind, 'version': version, 'source': 'AOSP',
+                        'package': {'kind': kind, 'version': version,
+                                    'source': ('AOSP；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3'
+                                               if kind == 'build-tools' else 'AOSP'),
                                     'expandedSize': 1, 'upstream': {'url': 'https://example.com'}},
                         'build': {'packager': 'fixture', 'date': '2026-12-15'}}) + ' -->'}
+        data = build_index([release('build-tools', '33.0.3'), release('platform-tools', '33.0.3')])
+        bt = next(p for p in data['packages'] if p['kind'] == 'build-tools')
+        self.assertEqual(bt['companions'], ['platform-tools-33.0.3'])
+        self.assertNotIn('没有同大版本已发布 platform-tools', bt['source'])
+        self.assertTrue(validate_index(data))
         data = build_index([release('build-tools', '21.0.0'), release('platform-tools', '37.0.3')])
         bt = next(p for p in data['packages'] if p['kind'] == 'build-tools')
         self.assertEqual(bt['companions'], ['platform-tools-37.0.3'])
-        self.assertIn('没有同大版本已发布 platform-tools', bt['source'])
+        self.assertEqual(bt['source'].count('没有同大版本已发布 platform-tools'), 1)
         self.assertTrue(validate_index(data))
 
     def test_dynamic_symbol_parser(self):
