@@ -175,6 +175,7 @@ class PackagerTest(unittest.TestCase):
         self.assertIsNone(optional_project_reason('src/openscreen', 'platform-tools', 31, 0))
         self.assertIsNotNone(optional_project_reason('src/abseil-cpp', 'build-tools', 35, 35))
         self.assertIsNone(optional_project_reason('src/abseil-cpp', 'build-tools', 36, 36))
+        self.assertIsNone(optional_project_reason('src/abseil-cpp', 'build-tools', 37, 37))
         self.assertIsNotNone(optional_project_reason('src/fmtlib', 'platform-tools', 30, 0))
 
     def test_missing_optional_project_is_removed_from_cmake_targets(self):

@@ -95,9 +95,7 @@ def sources(work, port, kind, tag, pin, api):
         require(url.startswith('https://android.googlesource.com/platform/') or url == 'https://github.com/madler/zlib', url)
         ref = rec.get('branch', tag)
         require(ref == tag or (url.endswith('/zlib') and ref == 'v1.3.1'), ref)
-        android_version = ANDROID.fullmatch(ref)
-        android_major = int(android_version[1]) if android_version else 99
-        if reason := optional_project_reason(path, kind, api, android_major):
+        if reason := optional_project_reason(path, kind, api, api):
             project_name = path.removeprefix('src/')
             return path, {'url': url, 'tag': ref, 'commit': '', 'omitted': reason,
                           'omittedProject': project_name}
@@ -110,7 +108,7 @@ def sources(work, port, kind, tag, pin, api):
             if selected not in available and path in aliases:
                 return path, {'url': url, 'tag': selected, 'commit': '', 'alias': aliases[path]}
             if selected not in available and (reason := optional_project_reason(
-                    path, kind, api, android_major)):
+                    path, kind, api, api)):
                 return path, {'url': url, 'tag': selected, 'commit': '', 'omitted': reason,
                               'omittedProject': path.removeprefix('src/')}
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
