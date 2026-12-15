@@ -105,6 +105,47 @@
       ]
     },
     {
+      "id": "build-tools-21.0.0",
+      "kind": "build-tools",
+      "version": "21.0.0",
+      "label": "Build Tools 21.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-21.0.0/build-tools-21.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "a0dca301741600e3917b2294624f23ad96a7ce007e3d38d6669c2e59a1f160b5",
+      "size": 4158880,
+      "archiveRoot": "build-tools-21.0.0",
+      "minApi": 28,
+      "expandedSize": 21441950,
+      "prerelease": false,
+      "source": "原生工具由 android-5.0.2_r3 构建（AOSP 模板 21.0.2），Java 来自 Google 21.0.0",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-5.0.2_r3",
+        "template": "21.0.2",
+        "native": [
+          "aapt",
+          "aidl",
+          "dexdump",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-21.0.0/sources-lock-build-tools-21.0.0.json",
+          "sha256": "bceb09164cf12ecd6660b0af21c594dcf72990a861a16c5e6b20ac1c8da3885c"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r21-linux.zip",
+          "sha1": "4933328fdeecbd554a29528f254f4993468e1cf4",
+          "size": 22153145
+        }
+      },
+      "build": {
+        "packager": "c08caa451225e0ecc10af4ba9c1e034577c3a91f",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-37.0.0"
+      ]
+    },
+    {
       "id": "platform-tools-37.0.0",
       "kind": "platform-tools",
       "version": "37.0.0",
