@@ -189,10 +189,10 @@
     "manual": false
   },
   "build-tools-33.0.3": {
-    "attempts": 6,
-    "date": "2026-12-15T11:26:53.089549+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49526519631/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/art/libartbase/base/safe_map.h:152:42: error: no member named 'result_of_t' in namespace 'std'",
+    "attempts": 7,
+    "date": "2026-12-15T11:38:29.556326+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49530248156/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/art/libartbase/base/string_view_cpp20.h:27:2: error: \"When upgrading to C++20, remove this error and file a bug to remove this workaround.\"",
     "manual": true
   },
   "platform-tools-24.0.4": {
