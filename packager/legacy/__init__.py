@@ -16,6 +16,18 @@ def prepare(src, major):
     change('core/libziparchive/zip_archive.cc', '#include <JNIHelp.h>', '#include <unistd.h>')
     change('dalvik/libdex/SysUtil.cpp', '#include <JNIHelp.h>', '#include <unistd.h>')
     change('base/tools/aapt/ResourceIdCache.cpp', '= hash(hashedName)', '= ::hash(hashedName)')
+    if major >= 26:
+        # Protobuf 2.6's comparator predates C++11's const-invocable requirement
+        # for ordered containers used by the host protoc build.
+        change('protobuf/src/google/protobuf/compiler/java/java_file.cc',
+               'bool operator ()(const FieldDescriptor* f1, const FieldDescriptor* f2) {',
+               'bool operator ()(const FieldDescriptor* f1, const FieldDescriptor* f2) const {')
+        # The old CMake port omitted the bundled javamicro backend even though
+        # protoc's main registers it. Build its AOSP sources into libprotoc.
+        change('protobuf/cmake/libprotoc.cmake', 'add_library(libprotoc ${protobuf_SHARED_OR_STATIC}',
+               'file(GLOB javamicro_files ${protobuf_source_dir}/src/google/protobuf/compiler/javamicro/*.cc)\n'
+               'list(APPEND libprotoc_files ${javamicro_files})\n'
+               'add_library(libprotoc ${protobuf_SHARED_OR_STATIC}')
     # safe-iop checks the operand widths before doing checked arithmetic.
     change('dalvik/libdex/DexDataMap.cpp', 'safe_mul(&size, maxCount, sizeof',
            'safe_mul(&size, size_t(maxCount), sizeof')

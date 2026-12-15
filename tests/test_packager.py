@@ -136,6 +136,15 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('add_subdirectory(src/pcre/dist2 EXCLUDE_FROM_ALL)', text)
             self.assertIn('add_subdirectory(src/lz4/contrib/cmake_unofficial EXCLUDE_FROM_ALL)', text)
             self.assertIn('add_library(libzopfli STATIC ${AIDE_ZOPFLI_SOURCES})', text)
+            legacy = port / 'without-compression'
+            (legacy / 'src/pcre/dist2').mkdir(parents=True)
+            (legacy / 'src/pcre/dist2/CMakeLists.txt').touch()
+            zopfli = legacy / 'src/zopfli/src/zopfli'
+            zopfli.mkdir(parents=True)
+            (zopfli / 'zopfli_lib.c').touch()
+            (legacy / 'CMakeLists.txt').write_text('add_subdirectory(src/pcre EXCLUDE_FROM_ALL)\n'
+                                                  'add_subdirectory(src/lz4/build/cmake EXCLUDE_FROM_ALL)\n')
+            adapt_dependency_layout(legacy, include_compression=False)
 
     def test_aapt2_sources_follow_selected_aosp_android_bp(self):
         with tempfile.TemporaryDirectory() as directory:

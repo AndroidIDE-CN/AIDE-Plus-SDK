@@ -15,7 +15,8 @@ add_compile_options("-include${CMAKE_CURRENT_SOURCE_DIR}/compat.h"
     -Wno-register -Wno-narrowing -Wno-deprecated-declarations -Wno-format -Wno-c++11-narrowing)
 include_directories(${CMAKE_CURRENT_BINARY_DIR} ${SRC}/core/libutils/include
     ${SRC}/core/libcutils/include ${SRC}/core/liblog/include ${SRC}/core/base/include
-    ${SRC}/core/libziparchive/include ${SRC}/core/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include
+    ${SRC}/core/libziparchive/include ${SRC}/core/include ${SRC}/core/libsystem/include
+    ${SRC}/core/libbacktrace/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include
     ${SRC}/native/include ${SRC}/dalvik ${SRC}/safe-iop/include ${SRC}/libpng
     ${SRC}/expat ${SRC}/expat/lib ${SRC}/zopfli/src)
 
@@ -91,6 +92,7 @@ if("aapt2" IN_LIST SDK_TOOLS)
     set(protobuf_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
     set(protobuf_BUILD_PROTOC_BINARIES OFF CACHE BOOL "" FORCE)
     add_subdirectory(${SRC}/protobuf/cmake ${CMAKE_CURRENT_BINARY_DIR}/protobuf EXCLUDE_FROM_ALL)
+    target_include_directories(libprotobuf-lite PUBLIC ${SRC}/protobuf/config)
     set(AAPT2 ${SRC}/base/tools/aapt2)
     file(GLOB_RECURSE aapt2_sources ${AAPT2}/*.cpp)
     list(FILTER aapt2_sources EXCLUDE REGEX "(_test[.]cpp$|/test/|/tests/|/jni/|/integration-tests/)")

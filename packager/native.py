@@ -94,10 +94,15 @@ def sources(work, port, tag, pin):
     records = json.loads(manifest.read_text())
     # mkbootimg is configured only by the omitted `others` directory. Before
     # Android 10 it lived inside system/core and had no standalone project tag.
-    records = [record for record in records if record['path'] != 'src/mkbootimg']
+    records = [record for record in records if record['path'] not in ('src/mkbootimg', 'src/avb')]
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
+    android_tag = ANDROID.fullmatch(tag)
+    if android_tag and int(android_tag[1]) < 11:
+        # Incremental delivery entered the AOSP tree in Android 11. Older
+        # manifests have no project tag and the native tools don't use it.
+        records = [record for record in records if record['path'] != 'src/incremental_delivery']
     if tag.startswith('android-') and int(tag.split('-')[1].split('.')[0]) >= 17:
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -309,16 +314,16 @@ def prune_missing_port_sources(port):
     return removed
 
 
-def adapt_dependency_layout(port):
+def adapt_dependency_layout(port, include_compression=True):
     """Use build definitions present in the selected tree, never newer sources."""
     port = Path(port)
     src = port / 'src'
     root = port / 'CMakeLists.txt'
     text = root.read_text()
-    for project, alternatives in {
-        'pcre': ('pcre/dist2',),
-        'lz4/build/cmake': ('lz4/contrib/cmake_unofficial',),
-    }.items():
+    layouts = {'pcre': ('pcre/dist2',)}
+    if include_compression:
+        layouts['lz4/build/cmake'] = ('lz4/contrib/cmake_unofficial',)
+    for project, alternatives in layouts.items():
         if not (src / project / 'CMakeLists.txt').is_file():
             replacement = next((p for p in alternatives if (src / p / 'CMakeLists.txt').is_file()), None)
             require(replacement is not None, f'no CMake entry point in selected source {project}')
@@ -361,10 +366,20 @@ def adapt_port(port, kind, version):
         omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
         for target in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
             omit('build-tools/' + target, 'lz4_static', 'libzstd_static', 'libincfs')
+    if not (src / 'zstd').exists():
+        for target in ('platform-tools/adb.cmake', 'platform-tools/fastboot.cmake',
+                       'platform-tools/f2fs-tools.cmake', 'platform-tools/e2fsprogs.cmake'):
+            omit(target, 'libzstd_static')
+    if not (src / 'incremental_delivery').exists():
+        omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
+        omit('platform-tools/adb.cmake', 'libincfs')
+        omit('build-tools/aapt.cmake', 'libincfs')
+        omit('build-tools/aapt2.cmake', 'libincfs')
+        omit('build-tools/split-select.cmake', 'libincfs')
         omit('lib/libandroidfw.cmake', '/incfs_inline')
         omit('build-tools/aapt.cmake', '/incfs')
         omit('build-tools/aapt2.cmake', '/incfs')
-    adapt_dependency_layout(port)
+    adapt_dependency_layout(port, include_compression=kind != 'build-tools')
     if major <= 33 and kind == 'build-tools':
         # ART predates C++20, while incfs uses C++20. Keep the dialect scoped
         # to the four ART targets rather than changing unrelated libraries.
@@ -377,7 +392,8 @@ def adapt_port(port, kind, version):
             boring /= 'src'
         with (boring / 'CMakeLists.txt').open('a') as out:
             out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
-                      'target_compile_options(${t} PRIVATE -Wno-error)\nendif()\nendforeach()\n')
+                      'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
+                      '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n')
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
@@ -557,6 +573,11 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     for patch in sorted((port / 'patches').glob('*.patch')):
         if patch.name in ('instruction_set.h.patch', 'mem_map.cc.patch'):
             continue
+        if patch.name == 'StringPiece.h.patch':
+            text = patch.read_text(encoding='utf-8')
+            text = text.replace('\ntemplate <typename TChar>\n inline typename BasicStringPiece<TChar>::const_iterator',
+                                '\n+template <typename TChar>\n inline typename BasicStringPiece<TChar>::const_iterator')
+            patch.write_text(text, encoding='utf-8', newline='\n')
         for cwd in (port, src):
             cmd = ['patch', '-sf', '-p1', '-i', patch]
             if not subprocess.run(cmd + ['--dry-run'], cwd=cwd, stdout=subprocess.DEVNULL).returncode:
