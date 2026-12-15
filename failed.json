@@ -21,10 +21,10 @@
     "manual": false
   },
   "build-tools-36.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T01:54:26.309271+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49441853977/attempts/1",
-    "reason": "build: CMake Error at build-tools/aapt2.cmake:104 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T02:10:47.478998+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49442941502/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-36.0.0/native/port/src/art/libartbase/base/flags.cc:27:10: fatal error: 'com_android_art_native_flags.h' file not found",
     "manual": false
   },
   "platform-tools-37.0.3": {
