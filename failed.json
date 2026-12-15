@@ -245,10 +245,10 @@
     "manual": false
   },
   "platform-tools-31.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T10:40:21.689352+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at CMakeLists.txt:71 (add_subdirectory):",
+    "attempts": 2,
+    "date": "2026-12-15T11:48:48.786523+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-31.0.3/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
     "manual": false
   },
   "platform-tools-32.0.0": {
