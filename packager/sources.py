@@ -13,6 +13,7 @@ ANDROID = re.compile(r'android-(\d+)\.(\d+)\.(\d+)_r(\d+)')
 PLATFORM = re.compile(r'platform-tools-(\d+\.\d+\.\d+)')
 TEMPLATES = {'build-tools': 'sdk/build_tools_source.prop_template',
              'platform-tools': 'sdk/plat_tools_source.prop_template'}
+SOURCE_REVISION = re.compile(r'(\d+\.\d+\.\d+)(?:[ -](?:rc|beta|alpha)\d+)?')
 
 
 def version_key(version):
@@ -126,20 +127,27 @@ def candidates(work, kind, major):
     for tag, (sha, api) in commits.items():
         if sha in blobs:
             template = revision(texts[blobs[sha]], api)
-            if re.fullmatch(r'\d+\.\d+\.\d+', template):
+            # Android 9 release tags retain "28.0.0 rc1" in the template.
+            # This is source provenance, not the official channel-0 revision.
+            if SOURCE_REVISION.fullmatch(template):
                 yield {'tag': tag, 'template': template, 'api': api, 'development': sha}
 
 
 def nearest(version, choices):
     major, minor, micro = version_key(version)
 
+    def source_key(item):
+        match = SOURCE_REVISION.fullmatch(item['template'])
+        require(match is not None, f'invalid AOSP template {item["template"]}')
+        return version_key(match[1])
+
     def priority(item):
-        _, y, z = version_key(item['template'])
+        _, y, z = source_key(item)
         tag = item['tag']
         android = ANDROID.fullmatch(tag)
         order = tuple(map(int, android.groups())) if android else version_key(PLATFORM.fullmatch(tag)[1])
         return -abs(minor - y), -abs(micro - z), not android, order
 
-    eligible = [c for c in choices if version_key(c['template'])[0] == major]
+    eligible = [c for c in choices if source_key(c)[0] == major]
     require(eligible, f'no stable AOSP template in the same major as {version}')
     return max(eligible, key=priority)

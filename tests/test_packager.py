@@ -57,6 +57,8 @@ class PackagerTest(unittest.TestCase):
                                              ['platform-tools-29.0.5', 'platform-tools-30.0.0']),
                          'platform-tools-29.0.5')
         self.assertEqual(nearest_project_tag('android-11.0.0_r48', []), 'android-11.0.0_r48')
+        choice = {'tag': 'android-9.0.0_r61', 'template': '28.0.0 rc1'}
+        self.assertEqual(nearest('28.0.2', [choice]), choice)
 
     def test_aapt2_flag_remover_is_added_for_both_source_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
