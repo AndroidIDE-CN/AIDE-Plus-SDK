@@ -146,7 +146,11 @@ def compat(src):
     edit('fmtlib/include/fmt/core.h', 'define FMT_CONSTEVAL consteval', 'define FMT_CONSTEVAL constexpr')
     edit('openscreen/platform/api/task_runner.h', 'std::packaged_task<void() noexcept>',
          'std::packaged_task<void()>')
-    edit('adb/adb_mdns.h', '#include <optional>', '#include <functional>\n#include <optional>')
+    # Old adb headers used std::function through transitive libc++ includes.
+    for header in (src / 'adb').rglob('*.h'):
+        text = header.read_text()
+        if 'std::function' in text and '#include <functional>' not in text:
+            header.write_text('#include <functional>\n' + text)
     for api in (29, 30, 36):
         edit('core/libprocessgroup/cgrouprc/include/android/cgrouprc.h', f'__INTRODUCED_IN({api})', '')
     edit('art/libartbase/base/unix_file/fd_file.cc', '#if defined(__BIONIC__)\n',
@@ -447,6 +451,8 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error'
     if int(version.split('.')[0]) < 36:
         flags += ' -UHAVE_REALLOCARRAY'
+    if int(version.split('.')[0]) <= 33:
+        flags += ' -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION'
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',

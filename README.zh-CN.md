@@ -13,30 +13,13 @@
 
 ## AOSP 版本对应
 
-下表的 `AOSP 模板版本` 是对应标签中 `development/sdk/*_source.prop_template` 的值；它描述源码发布状态，不替代 Google SDK 的官方组件版本。历史 Google patch 发布与 AOSP 标签之间会有小版本差异。
+官方组件版本与 AOSP 模板版本分别记录。即使小版本不同也按就近源码规则构建，不再因模板与官方版本不完全相同而 `hold`。
 
-| 组件版本 | AOSP 标签 | AOSP 模板版本 | Build-tools 配套 platform-tools |
-|---|---|---:|---:|
-| build-tools 29.0.3 | `android-10.0.0_r47` | 29.0.2 | 29.0.6 |
-| build-tools 30.0.3 | `android-11.0.0_r48` | 30.0.3 | 30.0.5 |
-| build-tools 31.0.0 | `android-12.0.0_r1` | 31.0.0 | 31.0.3 |
-| build-tools 32.0.0 | `android-12.1.0_r1` | 32.0.0 | 32.0.0 |
-| build-tools 33.0.3 | `android-13.0.0_r75` | 33.0.2 | 33.0.3 |
-| build-tools 34.0.0 | `android-14.0.0_r1` | 34.0.0 | 34.0.5 |
-| build-tools 35.0.1 | `android-15.0.0_r1` | 35.0.0 | 35.0.2 |
-| build-tools 36.1.0 | `android-16.0.0_r4` | 36.1.0 | 36.0.1 |
-| build-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | 37.0.0 |
-| platform-tools 29.0.6 | `platform-tools-29.0.6` | 29.0.6 | — |
-| platform-tools 30.0.5 | `platform-tools-30.0.5` | 30.0.5 | — |
-| platform-tools 31.0.3 | `platform-tools-31.0.3` | 31.0.3 | — |
-| platform-tools 32.0.0 | `platform-tools-32.0.0` | 32.0.0 | — |
-| platform-tools 33.0.3 | `platform-tools-33.0.3` | 33.0.3 | — |
-| platform-tools 34.0.5 | `platform-tools-34.0.5` | 34.0.5 | — |
-| platform-tools 35.0.2 | `platform-tools-35.0.2` | 35.0.2 | — |
-| platform-tools 36.0.1 | `android-16.0.0_r4` | 36.0.1 | — |
-| platform-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | — |
+选择顺序是：仅保留模板大版本等于官方大版本的稳定标签，依次比较 minor 差的绝对值、micro 差的绝对值，差距相同则取数值较新的发布标签。同系列 platform-tools 标签与 Android 标签距离相同时优先组件标签。子项目缺少该标签时，仅考虑同一 Android/组件大版本内不晚于目标的最近标签；实际子项目标签和提交逐项写入 source lock。没有兼容标签或构建配方不适用时保留具体失败原因，不发布未通过检查的包。
 
-截至 2026-12-14，`repository2-3.xml` 的 `channel-0` 最新正式版是 build-tools `37.0.0` 和 platform-tools `37.0.3`。Platform-tools 37.0.4 虽然没有 `preview` 元素，但属于 `channel-2`。37.0.3 尚未找到对应源码；`android-17.0.0_r2` 的模板为 37.0.1，不作替代。
+每个包的 `aide-source.json`、Release 的 `sources-lock-*.json`、Release 说明和索引 `source`/`upstream` 报告实际来源。旧标签和当前 CMake port 的文件列表有差异时，构建器仅过滤不存在的独立源码列表项，保留 Bison/Flex 等生成规则；必需实现缺失仍由配置或链接失败拦截。实际逐版本状态、AOSP 标签与模板见 [RESULTS.md](RESULTS.md)，发布状态以 [index.json](index.json) 为准。
+
+截至 2026-12-15，本次官方目录发现 52 个 `21.0.0` 起的 build-tools 正式版；最新为 build-tools `37.0.0`、platform-tools `37.0.3`。Platform-tools `37.0.4` 属于 `channel-2`，不纳入稳定版队列。发现过程每次重新读取 Google 元数据，不以这个日期或数量作为截止条件。
 
 ## 与 Homu 包的目录差异
 
@@ -64,12 +47,7 @@ AIDE+ 目前由 `SdkPackageMerge` 把 platform-tools 与 cmdline-tools 当作 bu
 
 ## 工作流
 
-`ci.yml` 在 PR 和 main push 上运行标准库单测及索引校验。`release.yml` 在 x86_64 Ubuntu 上构建并检查 ELF，在 ARM64 Ubuntu 的 bionic 容器中冒烟；全部通过后才发布，并从所有公开 Release 重建 `index.json`。它支持手动指定单个组件版本。`batch.yml` 每天 03:17 UTC 或手动运行，每次最多派发四个未发布版本；没有核实源码映射的版本会列出原因，失败版本等修复后手动重试。
-
-已发布版本以索引为准。Build-tools 34.0.0、36.1.0、37.0.0，以及 platform-tools
-34.0.5、35.0.2、36.0.1、37.0.0 均已发布并通过 ARM64 bionic 冒烟。旧标签缺少移植
-所需文件时不使用其他版本冒充，也不写入索引。逐次 Actions 证据和跳过原因见
-`RESULTS.md`。
+`ci.yml` 在 PR 和 main push 上运行标准库单测及索引校验。`release.yml` 在 x86_64 Ubuntu 上构建并检查 ELF，在 ARM64 Ubuntu 的 bionic 容器中冒烟；全部通过后才发布，并从所有公开 Release 重建 `index.json`。它支持手动指定单个组件版本。`batch.yml` 每天 03:17 UTC 或手动运行，积压会在后续运行继续处理。详细结果见 [RESULTS.md](RESULTS.md)。
 
 ## 版本发现、就近源码和无人值守回填
 

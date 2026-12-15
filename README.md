@@ -13,30 +13,13 @@ This repository provides Android SDK `build-tools` and `platform-tools` that can
 
 ## AOSP version mapping
 
-The `AOSP template` column is the value of `development/sdk/*_source.prop_template` at that tag. It describes the AOSP source state; it does not replace the official Google SDK component version. Historical Google patch releases can be ahead of the matching AOSP tag by a small version increment.
+Official component versions and AOSP template versions are recorded separately. A template mismatch no longer places a version on hold: native tools use the nearest source in the same major.
 
-| Component version | AOSP tag | AOSP template | Build-tools companion platform-tools |
-|---|---|---:|---:|
-| build-tools 29.0.3 | `android-10.0.0_r47` | 29.0.2 | 29.0.6 |
-| build-tools 30.0.3 | `android-11.0.0_r48` | 30.0.3 | 30.0.5 |
-| build-tools 31.0.0 | `android-12.0.0_r1` | 31.0.0 | 31.0.3 |
-| build-tools 32.0.0 | `android-12.1.0_r1` | 32.0.0 | 32.0.0 |
-| build-tools 33.0.3 | `android-13.0.0_r75` | 33.0.2 | 33.0.3 |
-| build-tools 34.0.0 | `android-14.0.0_r1` | 34.0.0 | 34.0.5 |
-| build-tools 35.0.1 | `android-15.0.0_r1` | 35.0.0 | 35.0.2 |
-| build-tools 36.1.0 | `android-16.0.0_r4` | 36.1.0 | 36.0.1 |
-| build-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | 37.0.0 |
-| platform-tools 29.0.6 | `platform-tools-29.0.6` | 29.0.6 | — |
-| platform-tools 30.0.5 | `platform-tools-30.0.5` | 30.0.5 | — |
-| platform-tools 31.0.3 | `platform-tools-31.0.3` | 31.0.3 | — |
-| platform-tools 32.0.0 | `platform-tools-32.0.0` | 32.0.0 | — |
-| platform-tools 33.0.3 | `platform-tools-33.0.3` | 33.0.3 | — |
-| platform-tools 34.0.5 | `platform-tools-34.0.5` | 34.0.5 | — |
-| platform-tools 35.0.2 | `platform-tools-35.0.2` | 35.0.2 | — |
-| platform-tools 36.0.1 | `android-16.0.0_r4` | 36.0.1 | — |
-| platform-tools 37.0.0 | `android-17.0.0_r1` | 37.0.0 | — |
+Selection first restricts candidates to stable tags whose template major matches the official version, then minimizes the absolute minor difference and the absolute micro difference, in that order. Ties choose the numerically newer tag; component-specific platform-tools tags precede Android tags at the same distance. If a project lacks the selected tag, only tags in the same Android/component major no later than the requested tag can be selected. The source lock records every actual project tag and commit. Missing compatible tags or unusable recipes remain explicit build failures.
 
-As of 2026-12-14, the newest stable versions in `repository2-3.xml` are build-tools `37.0.0` and platform-tools `37.0.3` (channel 0). Platform-tools 37.0.4 is on channel 2, even though its revision has no `preview` element. No matching AOSP source for 37.0.3 was verified; `android-17.0.0_r2` reports 37.0.1 and is not a substitute. The older build-tools versions come from AIDE+'s catalog.
+The package's `aide-source.json`, release `sources-lock-*.json`, release notes and index `source`/`upstream` describe the source actually used. The port adapter removes only standalone source-list entries absent from that tree and retains Bison/Flex generation rules. Missing required implementations still fail configuration or linking. See [RESULTS.md](RESULTS.md) for version-specific results and [index.json](index.json) for published packages.
+
+On 2026-12-15 the official catalog contains 52 stable build-tools versions from `21.0.0`. Its newest stable versions are build-tools `37.0.0` and platform-tools `37.0.3`. Platform-tools `37.0.4` is on `channel-2` and is excluded. Discovery refreshes Google's metadata on each run; this date and count are not cutoffs.
 
 ## Directory differences from Homu packages
 
@@ -64,19 +47,13 @@ AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as
 
 ## Workflows
 
-`ci.yml` runs standard-library unit tests and index validation on PRs and pushes to `main`. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs daily at 03:17 UTC or on demand and dispatches up to four missing versions. It reports versions without a verified source mapping and leaves failed versions for manual retry after a fix.
-
-Consult the index for published versions. Build-tools 34.0.0, 36.1.0 and 37.0.0 and
-platform-tools 34.0.5, 35.0.2, 36.0.1 and 37.0.0 are published and passed the ARM64
-bionic smoke suite. Older source tags that do not contain the files required by the
-port are kept out of the index rather than being substituted with another tag. See
-`RESULTS.md` for the run-by-run evidence and skip reasons.
+`ci.yml` runs standard-library unit tests and index validation on PRs and pushes to `main`. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs daily at 03:17 UTC or on demand and continues processing the backlog in later runs. See [RESULTS.md](RESULTS.md) for actual results.
 
 ## Automatic discovery and nearest source
 
-The daily batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six oldest missing items per run with five concurrent builds, then continues on later runs.
+The daily batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six missing items per run, ordered newest first with five concurrent builds, then continues on later runs.
 
-Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry.
+Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry, with the fallback explained in index source text and release notes. The App installs that companion separately into `android-sdk/platform-tools`.
 
 Failures retry no sooner than 24 hours and at most three times by default. The workflow records `failed.json`, opens one `build-failure` issue, and closes it after publication. Fix one version and manually rerun `release.yml`, or set `retry_failed` in `batch.yml` to immediately retry the backlog while preserving its attempt counts.
 
