@@ -41,17 +41,28 @@ def build_tools(package_root, version):
         java.write_text('public final class Hello { public static void main(String[] a) {} }\n', encoding='utf-8')
         classes = work / 'classes'
         classes.mkdir()
-        run(['javac', '--release', '8', '-d', str(classes), str(java)])
-        run(['java', '-cp', package / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '24', '--output', str(work / 'dex'),
-             str(classes / 'Hello.class')])
+        d8 = (package / 'lib/d8.jar').is_file()
+        run(['javac', '--release', '8' if d8 else '7', '-d', str(classes), str(java)])
+        if d8:
+            run(['java', '-cp', package / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '24',
+                 '--output', str(work / 'dex'), str(classes / 'Hello.class')])
+        else:
+            run(['java', '-jar', package / 'lib/dx.jar', '--dex', '--output=' + str(work / 'dex/classes.dex'),
+                 str(classes)])
+        require((package / 'aapt2').exists() == (int(version.split('.')[0]) >= 26), 'unexpected aapt2 inventory')
         docker(package_root, work, f'''set -eux
 cd /smoke
 bt=/pkg/android-sdk/build-tools/{version}
 $bt/aapt version
-$bt/aapt2 version
-$bt/aapt2 compile --dir res -o resources.zip
-$bt/aapt2 link --manifest AndroidManifest.xml -o app.apk resources.zip
-$bt/aapt2 dump resources app.apk > resources.txt
+$bt/aapt package -f -M AndroidManifest.xml -S res -F app.apk
+$bt/aapt dump resources app.apk > resources.txt
+grep -F 'string/smoke' resources.txt
+if [ -f "$bt/aapt2" ]; then
+    $bt/aapt2 version
+    $bt/aapt2 compile --dir res -o resources.zip
+    $bt/aapt2 link --manifest AndroidManifest.xml -o app.apk resources.zip
+    $bt/aapt2 dump resources app.apk > resources.txt
+fi
 grep -F 'string/smoke' resources.txt
 $bt/zipalign -f 4 app.apk aligned.apk
 $bt/zipalign -c -v 4 aligned.apk
@@ -59,7 +70,7 @@ $bt/aidl -I. org/example/smoke/IEcho.aidl IEcho.java
 grep -F 'int echo(' IEcho.java
 $bt/dexdump dex/classes.dex > dump.txt
 grep -F 'LHello;' dump.txt
-echo 'passed: aapt2 compile/link, zipalign, aidl, D8/dexdump'
+echo 'passed: resource packaging, zipalign, aidl, DEX round trip'
 ''')
 
 

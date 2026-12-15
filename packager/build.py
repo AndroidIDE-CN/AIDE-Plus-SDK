@@ -1,17 +1,21 @@
 """Assemble one AIDE+ SDK archive from AOSP and verified Google Java files."""
 import argparse
+import json
 import shutil
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import CONFIG, TOOLS, require
+from . import TOOLS, require, write_json
 from .archive import create
 from .upstream import aosp_source_properties, get_official_package, verify_official_package
 
 JAVA_FILES = {'d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'runtime.properties',
               'dx', 'mainDexClasses', 'mainDexClasses.rules', 'mainDexClassesNoAapt.rules'}
-JAVA_DIRS = ('lib/',)
+def java_payload(name):
+    return name in JAVA_FILES or name.endswith('.jar') and not name.startswith('renderscript/')
+
+
 BUILD_TOOLS_NATIVE = set(TOOLS['build-tools'])
 # The AIDE+ core profile excludes RenderScript and its LLVM toolchain.
 EXCLUDED_NATIVE = {'bcc_compat', 'llvm-rs-cc', 'lld', 'lld-bin/lld',
@@ -44,7 +48,7 @@ def _copy_official_java(archive_path, target, version):
                 continue
             rel = info.filename[len(prefix):]
             _safe_relative(rel)
-            if not (rel in JAVA_FILES or rel.startswith(JAVA_DIRS) and rel.endswith('.jar')):
+            if not java_payload(rel):
                 continue
             destination = target / Path(*PurePosixPath(rel).parts)
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -55,13 +59,21 @@ def _copy_official_java(archive_path, target, version):
             if mode:
                 destination.chmod(mode)
             copied.add(rel)
-        required = {'d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'lib/d8.jar', 'lib/apksigner.jar'}
+        major = int(version.split('.')[0])
+        required = {'NOTICE.txt'}
+        for launcher in ('dx', 'd8', 'apksigner'):
+            if launcher in copied or f'lib/{launcher}.jar' in copied:
+                required.update({launcher, f'lib/{launcher}.jar'})
+        if major >= 28:
+            required.update({'d8', 'lib/d8.jar', 'apksigner', 'lib/apksigner.jar', 'core-lambda-stubs.jar'})
+        else:
+            required.update({'dx', 'lib/dx.jar'})
         require(required <= copied, f'official Java payload is incomplete: {sorted(required - copied)}')
 
 
-def _audit_official_native_inventory(archive_path):
+def _audit_official_native_inventory(archive_path, version=None):
     """Reject any unexpected executable outside the documented core profile."""
-    unresolved = []
+    unresolved, excluded, native = [], set(), set()
     with zipfile.ZipFile(archive_path) as archive:
         prefix = _zip_root(archive)
         for info in archive.infolist():
@@ -69,15 +81,26 @@ def _audit_official_native_inventory(archive_path):
                 continue
             relative = info.filename[len(prefix):]
             mode = (info.external_attr >> 16) & 0o777
-            if not mode & 0o111 or relative in JAVA_FILES:
-                continue
-            if relative in BUILD_TOOLS_NATIVE or relative in EXCLUDED_NATIVE:
-                continue
-            if relative.startswith(('lib64/', 'renderscript/lib/')) and relative.endswith(('.so', '.so.1')):
-                continue
-            unresolved.append(relative)
+            _safe_relative(relative)
+            if relative in BUILD_TOOLS_NATIVE:
+                if relative == 'aapt2' and version and int(version.split('.')[0]) < 26:
+                    excluded.add(relative)
+                else:
+                    native.add(relative)
+            elif relative in EXCLUDED_NATIVE or relative.startswith('renderscript/') or (
+                    relative.endswith(('.so', '.so.1')) and ('/' not in relative or relative.startswith(('lib/', 'lib64/')))):
+                excluded.add(relative)
+            elif mode & 0o111 and not java_payload(relative):
+                unresolved.append(relative)
     require(not unresolved,
             'official native inventory is not fully rebuilt from AOSP: ' + ', '.join(sorted(unresolved)))
+
+    if version:
+        required = {'aapt', 'aidl', 'zipalign', 'dexdump'}
+        if int(version.split('.')[0]) >= 26:
+            required.add('aapt2')
+        require(required <= native, f'missing official tools: {sorted(required - native)}')
+    return sorted(native), sorted(excluded)
 
 
 def _copy_source_licenses(source_tree, target):
@@ -97,7 +120,7 @@ def _copy_source_licenses(source_tree, target):
                 shutil.copyfile(path, out)
 
 
-def copy_tree(native, official, output, kind, version, source_tree=None):
+def copy_tree(native, official, output, kind, version, source_tree=None, lock=None):
     require(kind in TOOLS, f'unsupported package kind: {kind}')
     root = Path(output) / f'{kind}-{version}'
     sdk = root / 'android-sdk'
@@ -106,13 +129,16 @@ def copy_tree(native, official, output, kind, version, source_tree=None):
 
     expected = set(TOOLS[kind])
     if kind == 'build-tools':
-        _audit_official_native_inventory(official)
-        with zipfile.ZipFile(official) as archive:
-            prefix = _zip_root(archive)
-            require(all(prefix + name in archive.namelist() for name in expected),
-                    'official ZIP lacks a core native tool')
+        tools, excluded = _audit_official_native_inventory(official, version)
+        expected = set(tools)
         _copy_official_java(official, target, version)
 
+    if lock:
+        require(lock['version'] == version and lock['kind'] == kind and set(lock['native']) == expected,
+                'source lock does not describe this package')
+        if kind == 'build-tools':
+            require(lock['excluded'] == excluded, 'exclusions changed since native build')
+        write_json(target / 'aide-source.json', lock)
     native_dir = Path(native)
     copied = set()
     for name in sorted(expected):
@@ -129,6 +155,8 @@ def copy_tree(native, official, output, kind, version, source_tree=None):
         require(config.is_file(), f'AOSP mke2fs.conf is missing: {config}')
         shutil.copyfile(config, target / 'mke2fs.conf')
     _copy_source_licenses(source_tree, root)
+    if source_tree and (license_file := Path(source_tree).parent / 'LICENSE.txt').is_file():
+        shutil.copyfile(license_file, root / 'licenses/android-sdk-tools-LICENSE.txt')
     (target / 'source.properties').write_text(
         f'Pkg.UserSrc=false\nPkg.Revision={version}\n', encoding='utf-8', newline='\n')
     return root
@@ -141,12 +169,15 @@ def main():
     parser.add_argument('--native', required=True)
     parser.add_argument('--official', help='verified Google build-tools Linux ZIP')
     parser.add_argument('--source-tree', help='checked out AOSP projects used to gather licenses')
+    parser.add_argument('--source-lock', required=True)
     parser.add_argument('--out', default='out')
     args = parser.parse_args()
 
+    lock = json.loads(Path(args.source_lock).read_text())
     official = None
     if args.kind == 'build-tools':
         package = get_official_package(args.kind, args.version)
+        require(lock['googleJava'] == package, 'Google ZIP metadata changed')
         official = Path(args.official) if args.official else Path('downloads') / package['filename']
         if not official.exists():
             from .upstream import download_official
@@ -154,7 +185,7 @@ def main():
         verify_official_package(official, package)
 
     with tempfile.TemporaryDirectory() as directory:
-        root = copy_tree(args.native, official, directory, args.kind, args.version, args.source_tree)
+        root = copy_tree(args.native, official, directory, args.kind, args.version, args.source_tree, lock)
         archive = Path(args.out) / f'{args.kind}-{args.version}-aarch64-linux-android.tar.xz'
         print(create(root, archive, root.name))
 

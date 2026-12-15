@@ -1,4 +1,8 @@
 import io
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from packager.failures import update
+from packager.sources import nearest, history, api_levels, revision
 import json
 import tarfile
 import tempfile
@@ -15,13 +19,34 @@ from packager.upstream import get_official_package
 
 
 class PackagerTest(unittest.TestCase):
-    def test_batch_holds_unknown_and_failed_versions(self):
-        official = {('build-tools', 'build-tools;99.0.0', '99.0.0'): {}}
-        matrix, skipped = plan(official, {'platform-tools-35.0.2'}, {'platform-tools-37.0.0'}, 1)
-        self.assertEqual(matrix['include'], [{'kind': 'platform-tools', 'version': '36.0.1'}])
-        self.assertIn('build-tools-99.0.0', skipped)
-        self.assertIn('platform-tools-37.0.0', skipped)
-        self.assertNotIn('platform-tools-35.0.2', skipped)
+    def test_batch(self):
+        official = {('build-tools', '', v): {} for v in ['20.0.0', '21.0.0', '35.0.1', '99.0.0']}
+        matrix, skipped = plan(official, {'build-tools-35.0.1'}, {}, 3, ['28.0.0', '28.0.2'])
+        self.assertEqual([p['version'] for p in matrix['include']], ['99.0.0', '28.0.2', '21.0.0'])
+        self.assertEqual(skipped, {})
+
+    def test_failures(self):
+        records = {}
+        now = datetime.now(timezone.utc)
+        official = {('build-tools', '', '35.0.1'): {}}
+        for i in range(3):
+            update(records, 'build-tools-35.0.1', str(i), 'missing dependency', now)
+            self.assertFalse(plan(official, set(), records, 1, now=now)[0]['include'])
+            now += timedelta(days=1)
+            self.assertEqual(bool(plan(official, set(), records, 1, now=now)[0]['include']), i < 2)
+        update(records, 'build-tools-35.0.1', 'success', '', now)
+        self.assertFalse(records)
+
+    def test_nearest(self):
+        choices = [{'tag': 'android-15.0.0_r' + r, 'template': v}
+                   for r, v in [('2', '35.0.0'), ('10', '35.0.2'), ('31', '35.1.0')]]
+        self.assertEqual(nearest('35.0.1', choices)['tag'], 'android-15.0.0_r10')
+        with self.assertRaises(ValueError):
+            nearest('36.0.0', choices)
+        self.assertEqual(revision('Pkg.Revision=${PLATFORM_SDK_VERSION}.1.0', 36), '36.1.0')
+        self.assertEqual(api_levels('<tr><td>L</td><td>12</td><td>API level 32</td><td>12.1</td></tr>'),
+                         {(12, 1): 32})
+        self.assertEqual(history('<h4>37.0.4</h4><h4>36.0.2 (Sep 2025)</h4>', '37.0.3'), {'36.0.2'})
 
     def test_archive_is_safe_and_repeatable(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -107,16 +132,20 @@ class PackagerTest(unittest.TestCase):
                 _audit_official_native_inventory(archive_path)
 
     def test_index_schema_and_companion_relation(self):
-        data = [{
-            'tagName': 'build-tools-37.0.0', 'isDraft': False, 'isPrerelease': False,
-            'body': '<!-- aide-plus-sdk: {"package":{"kind":"build-tools","version":"37.0.0","companions":["platform-tools-37.0.4"]},"build":{"packager":"abc","date":"2026-12-14"}} -->',
-            'assets': [{'name': 'build-tools-37.0.0-aarch64-linux-android.tar.xz', 'size': 1,
-                        'digest': 'sha256:' + '0' * 64}],
-        }]
-        result = build_index(data)
-        self.assertEqual(result['packages'][0]['companions'], ['platform-tools-37.0.4'])
-        self.assertEqual(result['packages'][0]['sha256'], '0' * 64)
-        self.assertTrue(validate_index(result))
+        data = json.loads(Path('index.json').read_text(encoding='utf-8'))
+        self.assertTrue(validate_index(data))
+        bt = next(i for i, p in enumerate(data['packages']) if p['kind'] == 'build-tools')
+        for field, bad in dict(kind='cmake', version='1.2', id='build-tools-x', label='', source=' ',
+                               directoryName='', nestedZip=False, repairTextLinks=False, ollvm={}, size=True,
+                               expandedSize=2**34+1, minApi=25, url='x', sha256='A'*64, archiveRoot='x',
+                               build={}, upstream={'url': 'http://x'}, prerelease=1, companions=['platform-tools-0.0.0']).items():
+            invalid = deepcopy(data)
+            invalid['packages'][bt][field] = bad
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate_index(invalid)
+        data['packages'].append(data['packages'][0])
+        with self.assertRaises(ValueError):
+            validate_index(data)
 
     def test_dynamic_symbol_parser(self):
         text = '''  1: 0000000000000000 0 FUNC GLOBAL DEFAULT UND open

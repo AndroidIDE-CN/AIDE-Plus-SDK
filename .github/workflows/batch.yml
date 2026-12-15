@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      limit:
+        type: number
+        description: Maximum packages (1-64)
+        default: 6
 
 permissions: {}
 
@@ -15,7 +20,6 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     permissions:
-      actions: read
       contents: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -24,24 +28,23 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          LIMIT: ${{ inputs.limit || 6 }}
         run: |
-          matrix=$(python3 -m packager.batch)
+          matrix=$(python3 -m packager.batch --limit "$LIMIT")
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'Release candidates: `%s`\n' "$matrix" >> "$GITHUB_STEP_SUMMARY"
 
   dispatch:
     needs: plan
     if: needs.plan.outputs.matrix != '{"include":[]}'
-    runs-on: ubuntu-24.04
     permissions:
-      actions: write
+      contents: write
+      issues: write
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      AIDE_KIND: ${{ matrix.kind }}
-      AIDE_VERSION: ${{ matrix.version }}
-    steps:
-      - run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f kind="$AIDE_KIND" -f version="$AIDE_VERSION"
+    uses: ./.github/workflows/release.yml
+    with:
+      kind: ${{ matrix.kind }}
+      version: ${{ matrix.version }}

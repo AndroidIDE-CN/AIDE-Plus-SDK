@@ -14,6 +14,11 @@ import urllib.request
 import zipfile
 
 from . import API, CONFIG, TOOLS, require, write_json
+from .batch import platform_versions
+from .build import _audit_official_native_inventory
+from .sdk import _fetch
+from .sources import candidates, nearest, revision, TEMPLATES, version_key
+from .upstream import get_official_package, repository_packages
 
 PORT = 'https://github.com/lzhiyong/android-sdk-tools.git'
 LITE_SHA = {
@@ -72,11 +77,11 @@ def sources(work, port, tag, pin):
         sha = fetch(url, port / path, 'refs/tags/' + ref, sparse)
         return path, {'url': url, 'commit': sha, 'tag': ref}
     records = json.loads(manifest.read_text())
-    if tag == 'android-17.0.0_r1':
+    if tag.startswith('android-') and int(tag.split('-')[1].split('.')[0]) >= 17:
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         projects = dict(pool.map(project, records))
-    write_json(work / 'commits.json', {'tag': tag, 'port': pin, 'projects': projects})
+    return projects
 
 
 def agent(work, src, protoc):
@@ -226,7 +231,7 @@ def adapt_port(port, kind, version):
             if not path.exists():
                 path.write_text('#pragma once\n' + ''.join(
                     f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
-    if major in (36, 37):
+    if major >= 36:
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
         replace('platform-tools/adb.cmake', 'brotlicommon-static', 'brotlicommon')
@@ -235,7 +240,7 @@ def adapt_port(port, kind, version):
         replace('platform-tools/adb.cmake', 'openscreen/mdns_service_info.cpp', 'openscreen/mdns_service.cpp')
         replace('platform-tools/adb.cmake', 'client/mdnsresponder_client.cpp',
                 'client/mdns_tracker.cpp\n    ${SRC}/adb/client/discovered_services.cpp')
-        if major == 37:
+        if major >= 37:
             replace('platform-tools/adb.cmake',
                     '    ${SRC}/adb/client/usb_linux.cpp\n',
                     '    ${SRC}/adb/client/usb_linux.cpp\n'
@@ -246,7 +251,7 @@ def adapt_port(port, kind, version):
         replace('build-tools/dexdump.cmake', 'malloc_arena_pool.cc', 'calloc_arena_pool.cc')
         omit('build-tools/dexdump.cmake', '/compact_dex_file.cc', '/compact_offset_table.cc',
              '/dex_file_layout.cc')
-    if major == 37 and kind == 'platform-tools':
+    if major >= 37 and kind == 'platform-tools':
         replace('platform-tools/fastboot.cmake', '${SRC}/core/fs_mgr', '${SRC}/fs_mgr')
         # Android 17 moved these small support units into the fastboot/libcutils
         # build targets.  The older standalone port predates them, so add the
@@ -302,17 +307,9 @@ def adapt_port(port, kind, version):
                 f'soong_build_number[128] = "{version}"')
 
 
-def configure(work, kind, version, ndk, jobs):
+def configure(work, kind, version, ndk, jobs, tools):
     port = work / 'port'
     src = port / 'src'
-    template = 'plat_tools' if kind == 'platform-tools' else 'build_tools'
-    props = (src / 'development/sdk' / (template + '_source.prop_template')).read_text()
-    rev = re.search(r'^Pkg.Revision=(.+)$', props, re.M)[1].strip()
-    mapping = CONFIG['buildTools' if kind == 'build-tools' else 'platformTools'][version]
-    source_version = rev.replace('${PLATFORM_SDK_VERSION}', version.split('.')[0])
-    require(source_version == mapping['template'] == version,
-            f'AOSP template {source_version} != recorded source mapping {mapping["template"]}')
-    (work / 'source.properties').write_text('Pkg.UserSrc=false\nPkg.Revision=' + version + '\n')
     proto = src / 'protobuf'
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
@@ -367,19 +364,33 @@ def configure(work, kind, version, ndk, jobs):
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1')
-    run('cmake', '--build', build, '-j', jobs, '--target', *TOOLS[kind])
+    run('cmake', '--build', build, '-j', jobs, '--target', *tools)
 
 
 if __name__ == '__main__':
     kind, version, directory = sys.argv[1:]
     require(kind in TOOLS and re.fullmatch(r'\d+\.\d+\.\d+', version), 'invalid kind/version')
-    mapping = CONFIG['buildTools' if kind == 'build-tools' else 'platformTools'].get(version)
-    reason = CONFIG['hold'].get(f'{kind}-{version}')
-    require(not reason, reason)
-    require(mapping is not None, f'no AOSP source mapping for {kind} {version}')
     work = Path(directory).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    tag = mapping['tag']
-    pin = CONFIG['ports']['37' if int(version.split('.')[0]) >= 36 else '35']
-    sources(work, work / 'port', tag, pin)
-    configure(work, kind, version, Path(os.environ['ANDROID_NDK_HOME']), str(min(6, os.cpu_count() or 2)))
+    major = version_key(version)[0]
+    lock = {'kind': kind, 'version': version, 'native': TOOLS[kind], 'excluded': []}
+    if kind == 'build-tools':
+        require(major >= CONFIG['minBuildTools'], 'outside supported SDK range')
+        package = get_official_package(kind, version)
+        archive = _fetch(package, 'downloads')
+        lock['googleJava'] = package
+        lock['native'], lock['excluded'] = _audit_official_native_inventory(archive, version)
+    else:
+        require(version in platform_versions(repository_packages()), 'unknown stable platform-tools')
+    mapping = nearest(version, candidates(work / 'templates', kind, major))
+    print('Selected AOSP:', mapping, flush=True)
+    lock.update(mapping)
+    pin = CONFIG['ports']['37' if major >= 36 else '35']
+    lock['port'] = pin
+    projects = sources(work, work / 'port', lock['tag'], pin)
+    lock['projects'] = projects
+    template = work / 'port/src/development' / TEMPLATES[kind]
+    require(projects['src/development']['commit'] == lock['development'] and
+            revision(template.read_text(), mapping['api']) == lock['template'], 'AOSP source changed after selection')
+    write_json(work / 'commits.json', lock)
+    configure(work, kind, version, Path(os.environ['ANDROID_NDK_HOME']), str(min(6, os.cpu_count() or 2)), lock['native'])

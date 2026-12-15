@@ -1,70 +1,61 @@
-"""Plan a bounded release batch against stable SDK metadata and GitHub state."""
+"""Daily stable catalog minus published, deferred and exhausted packages."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
-import re
-import subprocess
 import sys
 
-from . import CONFIG, REPO
+from . import CONFIG, ROOT, require
 from .index import releases
+from .sources import HISTORY, history, page, version_key
 from .upstream import repository_packages
 
-WORKFLOW_TITLE = re.compile(r'^SDK ((?:build|platform)-tools-[0-9]+\.[0-9]+\.[0-9]+)$')
+MAX_ATTEMPTS = 3
 
 
-def previous_runs():
-    out = subprocess.check_output([
-        'gh', 'run', 'list', '--repo', REPO, '--workflow', 'release.yml', '--limit', '100',
-        '--json', 'displayTitle,status,conclusion',
-    ], text=True)
-    blocked = set()
-    for run in json.loads(out):
-        match = WORKFLOW_TITLE.fullmatch(run['displayTitle'])
-        if match and run['conclusion'] != 'success':
-            blocked.add(match[1])
-    return blocked
+def platform_versions(official):
+    versions = {v for kind, _, v in official if kind == 'platform-tools'}
+    require(versions, 'missing channel-0 platform-tools')
+    return versions | history(page(HISTORY), max(versions, key=version_key))
 
 
-def plan(official, published, blocked, limit):
-    available = {(kind, version) for kind, _, version in official}
-    candidates = {(kind, version) for kind, key in (
-        ('build-tools', 'buildTools'), ('platform-tools', 'platformTools')) for version in CONFIG[key]}
-    for kind in ('build-tools', 'platform-tools'):
-        versions = [version for group, version in available if group == kind]
-        if versions:
-            candidates.add((kind, max(versions, key=version_key)))
-
+def plan(official, published, failures, limit, historical=(), now=None):
+    now = now or datetime.now(timezone.utc)
+    candidates = set()
+    platforms = set(historical)
+    for kind, _, version in official:
+        if kind == 'build-tools' and version_key(version)[0] >= CONFIG['minBuildTools']:
+            candidates.add((kind, version))
+        elif kind == 'platform-tools':
+            platforms.add(version)
+    latest = {version_key(v)[0]: v for v in sorted(platforms, key=version_key)}
+    candidates.update(('platform-tools', v) for v in latest.values())
     selected, skipped = [], {}
-    for kind, version in sorted(candidates, key=lambda item: (item[0], version_key(item[1])), reverse=True):
+    for kind, version in sorted(candidates, key=lambda x: (version_key(x[1]), x[0]), reverse=True):
         tag = f'{kind}-{version}'
+        failed = failures.get(tag)
         if tag in published:
             continue
-        mapping = CONFIG['buildTools' if kind == 'build-tools' else 'platformTools'].get(version)
-        if tag in CONFIG['hold']:
-            skipped[tag] = CONFIG['hold'][tag]
-        elif not mapping or mapping['template'] != version:
-            skipped[tag] = 'Exact AOSP source mapping not verified'
-        elif kind == 'build-tools' and (kind, version) not in available:
-            skipped[tag] = 'Not in the stable Google SDK catalog'
-        elif tag in blocked:
-            skipped[tag] = 'Release already running or previously failed; retry manually after fixing'
+        if tag in CONFIG['skip']:
+            skipped[tag] = CONFIG['skip'][tag]
+        elif failed and failed['attempts'] >= MAX_ATTEMPTS:
+            skipped[tag] = 'manual intervention: ' + failed['run']
+        elif failed and now < datetime.fromisoformat(failed['date']) + timedelta(days=1):
+            skipped[tag] = 'retry after 24h: ' + failed['run']
         else:
             selected.append({'kind': kind, 'version': version})
     return {'include': selected[:limit]}, skipped
 
 
-def version_key(version):
-    return tuple(map(int, version.split('.')))
-
-
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--limit', type=int, choices=range(1, 9), default=4)
+    parser.add_argument('--limit', type=int, choices=range(1, 65), default=6)
     args = parser.parse_args()
     data = releases()
     published = {r['tagName'] for r in data if not r['isDraft'] and not r['isPrerelease'] and
                  any(a['name'] == r['tagName'] + '-aarch64-linux-android.tar.xz' for a in r['assets'])}
-    matrix, skipped = plan(repository_packages(), published, previous_runs(), args.limit)
+    failures = json.loads((ROOT / 'failed.json').read_text(encoding='utf-8'))
+    official = repository_packages()
+    matrix, skipped = plan(official, published, failures, args.limit, platform_versions(official))
     for tag, why in sorted(skipped.items()):
         print(f'Skip {tag}: {why}', file=sys.stderr)
     print(json.dumps(matrix, separators=(',', ':')))

@@ -4,7 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import CONFIG, REPO
+from . import REPO, require
+from .sources import version_key
 
 ASSET = re.compile(r'(build-tools|platform-tools)-([0-9]+\.[0-9]+\.[0-9]+)-aarch64-linux-android\.tar\.xz$')
 META = re.compile(r'<!-- aide-plus-sdk: (\{.*?\}) -->', re.S)
@@ -13,7 +14,7 @@ META = re.compile(r'<!-- aide-plus-sdk: (\{.*?\}) -->', re.S)
 def releases(repo=REPO):
     query = '.[] | {tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease, body: .body, assets: [.assets[] | {name: .name, size: .size, digest: .digest}]}'
     data = subprocess.check_output(
-        ['gh', 'api', '--paginate', f'repos/{repo}/releases?per_page=100', '--jq', query], text=True)
+        ['gh', 'api', '--paginate', f'repos/{repo}/releases?per_page=100', '--jq', query], encoding='utf-8')
     return [json.loads(line) for line in data.splitlines() if line.strip()]
 
 
@@ -22,11 +23,11 @@ def _metadata(release):
     return json.loads(match.group(1)) if match else {}
 
 
-def _default_companions(kind, version):
-    if kind == 'build-tools':
-        mapping = CONFIG.get('buildTools', {}).get(version)
-        return mapping['companions'] if mapping else []
-    return []
+def companion(packages, version):
+    platforms = [p for p in packages if p['kind'] == 'platform-tools' and not p['prerelease']]
+    require(platforms, 'no published stable platform-tools companion')
+    same = [p for p in platforms if version_key(p['version'])[0] == version_key(version)[0]]
+    return max(same or platforms, key=lambda p: version_key(p['version']))['id']
 
 
 def build_index(data, repo=REPO):
@@ -68,37 +69,54 @@ def build_index(data, repo=REPO):
                 'source': version_meta.get('source', 'AOSP source build; Google Java payload retained for build-tools'),
                 'upstream': version_meta.get('upstream', {}),
                 'build': meta.get('build', {}),
-                'companions': version_meta.get('companions', _default_companions(kind, version)),
+                'companions': [],
             })
+    for package in packages:
+        if package['kind'] == 'build-tools':
+            package['companions'] = [companion(packages, package['version'])]
     packages.sort(key=lambda package: (package['kind'], tuple(-int(part) for part in package['version'].split('.'))))
     return {'format': 1, 'repository': repo, 'packages': packages}
 
 
 def validate_index(data):
-    if data.get('format') != 1 or data.get('repository') != REPO or not isinstance(data.get('packages'), list):
-        raise ValueError('index format must be 1 with a packages array')
-    ids = set()
-    for package in data['packages']:
-        required = {'id', 'kind', 'version', 'label', 'url', 'sha256', 'size', 'archiveRoot',
-                    'minApi', 'expandedSize', 'prerelease', 'source', 'upstream', 'build', 'companions'}
-        if not required <= package.keys():
-            raise ValueError(f'missing package fields for {package.get("id")}: {sorted(required - package.keys())}')
-        if package['kind'] not in {'build-tools', 'platform-tools'}:
-            raise ValueError(f'invalid package kind: {package["kind"]}')
-        tag = f'{package["kind"]}-{package["version"]}'
-        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', package['version']) or tag != package['id'] or tag != package['archiveRoot']:
-            raise ValueError(f'invalid identity: {tag}')
-        if package['url'] != f'https://github.com/{REPO}/releases/download/{tag}/{tag}-aarch64-linux-android.tar.xz':
-            raise ValueError(f'invalid download URL for {tag}')
-        if not 0 < package['size'] < 2**31 or not 26 <= package['minApi'] <= 28:
-            raise ValueError(f'invalid size or API: {tag}')
-        if package['id'] in ids:
-            raise ValueError(f'duplicate package id: {package["id"]}')
-        ids.add(package['id'])
-        if not re.fullmatch('[0-9a-f]{64}', package['sha256']):
-            raise ValueError(f'invalid SHA-256: {package["id"]}')
-        if not isinstance(package['companions'], list) or not all(isinstance(x, str) for x in package['companions']):
-            raise ValueError(f'invalid companions: {package["id"]}')
+    require(isinstance(data, dict) and type(data.get('format')) is int and data['format'] == 1 and
+            data.get('repository') == REPO and isinstance(data.get('packages'), list), 'invalid SDK index')
+    ids, versions, urls, stable = set(), set(), set(), set()
+    prohibited = {'directoryName', 'nestedZip', 'repairTextLinks', 'ollvm'}
+    for p in data['packages']:
+        require(isinstance(p, dict) and not prohibited.intersection(p), 'invalid SDK package fields')
+        kind, version = p.get('kind'), p.get('version')
+        tag = f'{kind}-{version}'
+        require(kind in ('build-tools', 'platform-tools') and isinstance(version, str) and
+                re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}(?:-(?:alpha|beta|rc)[0-9]+)?', version) and
+                tag == p.get('id') == p.get('archiveRoot'), f'invalid identity: {tag}')
+        url = p.get('url')
+        require(url == f'https://github.com/{REPO}/releases/download/{tag}/{tag}-aarch64-linux-android.tar.xz',
+                f'invalid URL: {tag}')
+        require(tag not in ids and (kind, version) not in versions and url not in urls, f'duplicate: {tag}')
+        ids.add(tag)
+        versions.add((kind, version))
+        urls.add(url)
+        for key, low, high in [('minApi', 26, 28), ('size', 1, 2**31 - 1), ('expandedSize', 1, 16 * 2**30)]:
+            require(type(p.get(key)) is int and low <= p[key] <= high, f'invalid {key}: {tag}')
+        require(isinstance(p.get('sha256'), str) and re.fullmatch('[0-9a-f]{64}', p['sha256']),
+                f'invalid SHA-256: {tag}')
+        require(isinstance(p.get('prerelease'), bool), f'invalid prerelease: {tag}')
+        upstream, build = p.get('upstream'), p.get('build')
+        require(isinstance(upstream, dict) and isinstance(upstream.get('url'), str) and
+                re.fullmatch(r'https://[^\s/]+(?:/\S*)?', upstream['url']), f'invalid upstream: {tag}')
+        require(isinstance(build, dict) and all(isinstance(x, str) and x.strip() for x in
+                (p.get('label'), p.get('source'), build.get('packager'), build.get('date'))),
+                f'invalid label, source or build: {tag}')
+        if kind == 'platform-tools':
+            require(p.get('companions') == [], f'invalid platform companions: {tag}')
+            if not p['prerelease']:
+                stable.add(tag)
+    for p in data['packages']:
+        if p['kind'] == 'build-tools':
+            refs = p.get('companions')
+            require(isinstance(refs, list) and len(refs) == 1 and isinstance(refs[0], str) and refs[0] in stable,
+                    f'invalid companion: {p["id"]}')
     return True
 
 

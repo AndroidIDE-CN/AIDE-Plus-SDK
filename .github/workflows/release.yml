@@ -2,6 +2,14 @@ name: release
 run-name: SDK ${{ inputs.kind }}-${{ inputs.version }}
 
 on:
+  workflow_call:
+    inputs:
+      kind:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       kind:
@@ -24,6 +32,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      reason: ${{ steps.task.outputs.reason }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -42,7 +52,8 @@ jobs:
           python3 -m unittest discover -s tests -v
           python3 -m packager check-index index.json
       - name: Build and validate package
-        run: scripts/build-release.sh "$AIDE_KIND" "$AIDE_VERSION"
+        id: task
+        run: bash scripts/diagnose.sh scripts/build-release.sh "$AIDE_KIND" "$AIDE_VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sdk-${{ inputs.kind }}-${{ inputs.version }}
@@ -51,6 +62,8 @@ jobs:
 
   smoke:
     needs: build
+    outputs:
+      reason: ${{ steps.task.outputs.reason }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
@@ -70,16 +83,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openjdk-17-jdk-headless
       - name: Unpack and smoke in bionic userspace
+        id: task
         run: |
           archive="out/${AIDE_KIND}-${AIDE_VERSION}-aarch64-linux-android.tar.xz"
           python3 -m packager verify "$archive" --unpack "$RUNNER_TEMP/package"
-          python3 -m packager.smoke \
+          bash scripts/diagnose.sh python3 -m packager.smoke \
             --kind "$AIDE_KIND" \
             --version "$AIDE_VERSION" \
             --package-root "$RUNNER_TEMP/package/${AIDE_KIND}-${AIDE_VERSION}"
 
   publish:
+    concurrency:
+      group: sdk-publication
+      queue: max
     needs: [build, smoke]
+    outputs:
+      reason: ${{ steps.task.outputs.reason }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -97,8 +116,64 @@ jobs:
           name: sdk-${{ inputs.kind }}-${{ inputs.version }}
           path: out
       - name: Publish Release and update index
+        id: task
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/publish-release.sh "$AIDE_KIND" "$AIDE_VERSION"
-          scripts/update-index.sh
+          bash scripts/diagnose.sh scripts/publish-release.sh "$AIDE_KIND" "$AIDE_VERSION"
+          bash scripts/diagnose.sh scripts/update-index.sh
+
+  record:
+    if: ${{ always() && !cancelled() }}
+    needs: [build, smoke, publish]
+    concurrency:
+      group: sdk-publication
+      queue: max
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      AIDE_KIND: ${{ inputs.kind }}
+      AIDE_VERSION: ${{ inputs.version }}
+      BUILD_RESULT: ${{ needs.build.result }}
+      BUILD_ERROR: ${{ needs.build.outputs.reason }}
+      SMOKE_RESULT: ${{ needs.smoke.result }}
+      SMOKE_ERROR: ${{ needs.smoke.outputs.reason }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+      PUBLISH_ERROR: ${{ needs.publish.outputs.reason }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Update retry state
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git switch --detach origin/main
+            python3 -m packager.failures record
+            git add -- failed.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'chore: 记录 SDK 构建结果'
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
+
+  issues:
+    if: ${{ always() && needs.record.result == 'success' }}
+    needs: record
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          AIDE_KIND: ${{ inputs.kind }}
+          AIDE_VERSION: ${{ inputs.version }}
+        run: python3 -m packager.failures issues

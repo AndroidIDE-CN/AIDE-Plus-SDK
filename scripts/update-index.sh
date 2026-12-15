@@ -9,6 +9,7 @@ for attempt in 1 2 3; do
     git fetch origin main
     git switch --detach origin/main
     python3 -m packager index --repo "${repository}" --out index.json
+    python3 -m packager check-index index.json
     git add -- index.json
     if git diff --cached --quiet; then
         echo 'index.json is current'

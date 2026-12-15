@@ -23,6 +23,7 @@ fi
 python3 -m packager.build \
     --kind "${kind}" \
     --version "${version}" \
+    --source-lock "${native_work}/commits.json" \
     --native "$bin" \
     --source-tree "${native_work}/port/src" \
     --out "${task_root}/out"

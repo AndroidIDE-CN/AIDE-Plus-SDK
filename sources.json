@@ -3,36 +3,6 @@
     "35": "aa13480acd6c32f7e1c384a2db76b9e2ba8eb989",
     "37": "03c039199199fd9634a070c584b9f7f1a9556ce2"
   },
-  "buildTools": {
-    "29.0.3": {"tag": "android-10.0.0_r47", "template": "29.0.2", "companions": ["platform-tools-29.0.6"]},
-    "30.0.3": {"tag": "android-11.0.0_r48", "template": "30.0.3", "companions": ["platform-tools-30.0.5"]},
-    "31.0.0": {"tag": "android-12.0.0_r1", "template": "31.0.0", "companions": ["platform-tools-31.0.3"]},
-    "32.0.0": {"tag": "android-12.1.0_r1", "template": "32.0.0", "companions": ["platform-tools-32.0.0"]},
-    "33.0.3": {"tag": "android-13.0.0_r75", "template": "33.0.2", "companions": ["platform-tools-33.0.3"]},
-    "34.0.0": {"tag": "android-14.0.0_r1", "template": "34.0.0", "companions": ["platform-tools-34.0.5"]},
-    "35.0.1": {"tag": "android-15.0.0_r1", "template": "35.0.0", "companions": ["platform-tools-35.0.2"]},
-    "36.1.0": {"tag": "android-16.0.0_r4", "template": "36.1.0", "companions": ["platform-tools-36.0.1"]},
-    "37.0.0": {"tag": "android-17.0.0_r1", "template": "37.0.0", "companions": ["platform-tools-37.0.0"]}
-  },
-  "platformTools": {
-    "29.0.6": {"tag": "platform-tools-29.0.6", "template": "29.0.6"},
-    "30.0.5": {"tag": "platform-tools-30.0.5", "template": "30.0.5"},
-    "31.0.3": {"tag": "platform-tools-31.0.3", "template": "31.0.3"},
-    "32.0.0": {"tag": "platform-tools-32.0.0", "template": "32.0.0"},
-    "33.0.3": {"tag": "platform-tools-33.0.3", "template": "33.0.3"},
-    "34.0.5": {"tag": "platform-tools-34.0.5", "template": "34.0.5"},
-    "35.0.2": {"tag": "platform-tools-35.0.2", "template": "35.0.2"},
-    "36.0.1": {"tag": "android-16.0.0_r4", "template": "36.0.1"},
-    "37.0.0": {"tag": "android-17.0.0_r1", "template": "37.0.0"}
-  },
-  "latestStable": {
-    "build-tools": "37.0.0",
-    "platform-tools": "37.0.3"
-  },
-  "hold": {
-    "platform-tools-37.0.3": "No exact tag verified: android-17.0.0_r2 reports 37.0.1",
-    "build-tools-29.0.3": "android-10.0.0_r47 reports 29.0.2",
-    "build-tools-33.0.3": "android-13.0.0_r75 reports 33.0.2",
-    "build-tools-35.0.1": "android-15.0.0_r1 reports 35.0.0"
-  }
+  "minBuildTools": 21,
+  "skip": {}
 }
