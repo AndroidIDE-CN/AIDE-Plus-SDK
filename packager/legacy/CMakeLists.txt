@@ -11,7 +11,8 @@ add_compile_definitions(HAVE_OFF64_T HAVE_PREAD HAVE_POSIX_CLOCKS HAVE_PTHREADS
     HAVE_SYS_UIO_H HAVE_STRLCPY HAVE_ENDIAN_H HAVE_LITTLE_ENDIAN HAVE_SYS_TIME_H
     HAVE_SCHED_H HAVE_LOCALTIME_R HAVE_EXCEPTIONS HAVE_UNISTD_H
     HAVE_POSIX_FILEMAP "OS_PATH_SEPARATOR='/'" _FILE_OFFSET_BITS=64 PLATFORM_SDK_VERSION=${SDK_API})
-add_compile_options(-D__unused=__attribute__((__unused__)) -Wno-register -Wno-narrowing -Wno-deprecated-declarations -Wno-format -Wno-c++11-narrowing)
+add_compile_definitions("__unused=__attribute__((__unused__))")
+add_compile_options(-Wno-register -Wno-narrowing -Wno-deprecated-declarations -Wno-format -Wno-c++11-narrowing)
 include_directories(${CMAKE_CURRENT_BINARY_DIR} ${SRC}/core/libutils/include
     ${SRC}/core/libcutils/include ${SRC}/core/liblog/include ${SRC}/core/base/include
     ${SRC}/core/libziparchive/include ${SRC}/core/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include

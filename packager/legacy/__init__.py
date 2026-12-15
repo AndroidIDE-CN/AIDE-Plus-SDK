@@ -22,6 +22,11 @@ def prepare(src, major):
     change('dalvik/libdex/DexSwapVerify.cpp', 'safe_mul(NULL, (_count), (_elemSize))',
            'safe_mul(NULL, size_t(_count), size_t(_elemSize))')
     if major >= 26:
+        # The platform's log_read header deliberately undefines __unused
+        # before including fcntl.h; API 28 fortify declarations require it.
+        change('core/liblog/include/log/log_read.h',
+               '#ifdef __unused\n#define __unused_defined __unused\n#undef __unused\n#endif\n\n#include <fcntl.h>',
+               '#include <fcntl.h>')
         change('core/libutils/RefBase.cpp', '#define DEBUG_REFS_CALLSTACK_ENABLED    1',
                '#define DEBUG_REFS_CALLSTACK_ENABLED    0')
         change('core/libutils/misc.cpp', '#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <vndksupport/linker.h>\n#endif',
