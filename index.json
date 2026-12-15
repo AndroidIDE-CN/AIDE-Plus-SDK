@@ -114,6 +114,49 @@
       ]
     },
     {
+      "id": "build-tools-35.0.0",
+      "kind": "build-tools",
+      "version": "35.0.0",
+      "label": "Build Tools 35.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-35.0.0/build-tools-35.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "4853a9fb30af1a9291af22ca95b22617a31115048e300716d8a80fb540ec5363",
+      "size": 40495216,
+      "archiveRoot": "build-tools-35.0.0",
+      "minApi": 28,
+      "expandedSize": 183054109,
+      "prerelease": false,
+      "source": "原生工具由 android-15.0.0_r31 构建（AOSP 模板 35.0.0），Java 来自 Google 35.0.0",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-15.0.0_r31",
+        "template": "35.0.0",
+        "native": [
+          "aapt",
+          "aapt2",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-35.0.0/sources-lock-build-tools-35.0.0.json",
+          "sha256": "c007c5ad7e36f66b09f4a9245fa4fc7f7b92bf9d9cc87c8bbbe52543142e1b35"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r35_linux.zip",
+          "sha1": "2cfaa0bbb2336e9ec18ed3ecea84fa2e2af607bc",
+          "size": 61958799
+        }
+      },
+      "build": {
+        "packager": "b4af215dcb053b8e0b12e125ba4bfac269b157a2",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-35.0.2"
+      ]
+    },
+    {
       "id": "build-tools-34.0.0",
       "kind": "build-tools",
       "version": "34.0.0",
