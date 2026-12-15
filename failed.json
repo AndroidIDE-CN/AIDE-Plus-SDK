@@ -146,6 +146,13 @@
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
     "manual": false
   },
+  "build-tools-29.0.3": {
+    "attempts": 1,
+    "date": "2026-12-15T10:45:06.022267+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r45",
+    "manual": false
+  },
   "build-tools-30.0.0": {
     "attempts": 1,
     "date": "2026-12-15T10:43:59.338527+00:00",
