@@ -15,10 +15,26 @@ export ANDROID_HOME="${sdk}"
 export ANDROID_NDK_HOME="${sdk}/ndk/29.0.14206865"
 export SOURCE_DATE_EPOCH=0 TZ=UTC LC_ALL=C.UTF-8
 scripts/build-native.sh "${kind}" "${version}" "${native_work}"
-bin="${native_work}/target/bin"
-if [[ -d "$bin/$kind" ]]; then
-    bin="$bin/$kind"
-fi
+bin=''
+for candidate in \
+    "${native_work}/target/bin/${kind}" \
+    "${native_work}/target/bin" \
+    "${native_work}/target/src/jsoncpp/bin"; do
+    [[ -d "$candidate" ]] || continue
+    if python3 - "${native_work}/commits.json" "$candidate" <<'PY'
+import json
+from pathlib import Path
+import sys
+lock = json.loads(Path(sys.argv[1]).read_text())
+root = Path(sys.argv[2])
+raise SystemExit(0 if all((root / name).is_file() for name in lock['native']) else 1)
+PY
+    then
+        bin="$candidate"
+        break
+    fi
+done
+[[ -n "$bin" ]] || { echo "native executables not found in ${native_work}/target" >&2; exit 1; }
 
 python3 -m packager.build \
     --kind "${kind}" \
