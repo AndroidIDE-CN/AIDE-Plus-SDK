@@ -189,10 +189,10 @@
     "manual": false
   },
   "build-tools-33.0.3": {
-    "attempts": 8,
-    "date": "2026-12-15T11:45:22.797613+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531183350/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/art/libartbase/base/string_view_cpp20.h:27:2: error: \"When upgrading to C++20, remove this error and file a bug to remove this workaround.\"",
+    "attempts": 9,
+    "date": "2026-12-15T11:49:53.002996+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/incremental_delivery/incfs/path.cpp:74:14: error: no member named 'starts_with' in 'std::string_view'",
     "manual": true
   },
   "platform-tools-24.0.4": {
