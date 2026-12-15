@@ -161,10 +161,10 @@
     "manual": true
   },
   "build-tools-33.0.1": {
-    "attempts": 3,
-    "date": "2026-12-15T12:07:40.227074+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::Ref(aapt::StringPool::Ref const&)",
+    "attempts": 4,
+    "date": "2026-12-15T12:43:53.045515+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49542372394/attempts/1",
+    "reason": "build: ValueError: no CMake entry point in selected source lz4/build/cmake",
     "manual": true
   },
   "build-tools-33.0.2": {
