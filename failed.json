@@ -104,20 +104,6 @@
     "reason": "build: clang: error: no such file or directory: '('",
     "manual": false
   },
-  "build-tools-25.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T03:03:45.833832+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
-  "build-tools-25.0.1": {
-    "attempts": 1,
-    "date": "2026-12-15T03:03:29.347810+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
   "build-tools-26.0.0": {
     "attempts": 1,
     "date": "2026-12-15T11:01:11.568712+00:00",
@@ -294,10 +280,10 @@
     "manual": false
   },
   "build-tools-33.0.3": {
-    "attempts": 4,
-    "date": "2026-12-15T11:01:04.432912+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49523524784/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/core/libutils/include/utils/LruCache.h:87:39: error: no template named 'unary_function' in namespace 'std'; did you mean '__unary_function'?",
+    "attempts": 5,
+    "date": "2026-12-15T11:17:42.607617+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49525299336/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/art/libartbase/base/stl_util.h:282:60: error: declaration of 'Filter' shadows template parameter [-Wstrict-primary-template-shadow]",
     "manual": true
   },
   "platform-tools-24.0.4": {
@@ -329,10 +315,10 @@
     "manual": false
   },
   "platform-tools-28.0.2": {
-    "attempts": 1,
-    "date": "2026-12-15T10:47:05.461908+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: ValueError: no stable AOSP template in the same major as 28.0.2",
+    "attempts": 2,
+    "date": "2026-12-15T11:19:11.582664+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49525752976/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r61",
     "manual": false
   },
   "platform-tools-29.0.6": {
