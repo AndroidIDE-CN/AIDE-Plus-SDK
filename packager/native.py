@@ -158,6 +158,11 @@ def compat(src):
     edit('art/libartbase/base/metrics/metrics.h', 'std::memory_order::memory_order_', 'std::memory_order_')
     edit('art/libartbase/base/stl_util.h', 'typename Filter>\nstatic inline auto Filter(BaseRange&& range, Filter cond)',
          'typename Pred>\nstatic inline auto Filter(BaseRange&& range, Pred cond)')
+    edit('art/libartbase/base/stl_util.h',
+         'template <typename Iter, typename Filter>\nstatic inline IterationRange<FilterIterator<Iter, Filter>> Filter(\n'
+         '    IterationRange<Iter> it, Filter cond)',
+         'template <typename Iter, typename Pred>\nstatic inline IterationRange<FilterIterator<Iter, Pred>> Filter(\n'
+         '    IterationRange<Iter> it, Pred cond)')
     edit('libziparchive/zip_archive.cc', 'buf.first, ssize_t(buf.second)', 'buf.first, size_t(buf.second)')
     edit('base/libs/androidfw/include/androidfw/LoadedArsc.h', 'vector<const std::pair<OverlayableInfo',
          'vector<std::pair<OverlayableInfo')
