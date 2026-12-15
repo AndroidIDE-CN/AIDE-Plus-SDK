@@ -280,10 +280,10 @@
     "manual": false
   },
   "platform-tools-33.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T10:35:47.178937+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T10:47:47.857230+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49521505072/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-33.0.3/native/port/src/adb/adb_mdns.h:53:14: error: no template named 'function' in namespace 'std'",
     "manual": false
   }
 }
