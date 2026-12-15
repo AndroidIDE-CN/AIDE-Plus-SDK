@@ -42,8 +42,13 @@ def prepare(src, major):
         change('core/libutils/RefBase.cpp', '#define DEBUG_REFS_CALLSTACK_ENABLED    1',
                '#define DEBUG_REFS_CALLSTACK_ENABLED    0')
         change('core/libutils/misc.cpp', '#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <vndksupport/linker.h>\n#endif',
-               '#if defined(__ANDROID__) && __has_include(<vndksupport/linker.h>)\n'
-               '#include <dlfcn.h>\n#include <vndksupport/linker.h>\n#endif')
+               '#if defined(__ANDROID__)\n#include <dlfcn.h>\n'
+               '#if __has_include(<vndksupport/linker.h>)\n#include <vndksupport/linker.h>\n#endif\n#endif')
+        change('core/libutils/misc.cpp', '#if defined(__ANDROID__)\nvoid (*get_report_sysprop_change_func())()',
+               '#if defined(__ANDROID__) && __ANDROID_API__ >= 29\nvoid (*get_report_sysprop_change_func())()')
+        marker = 'void report_sysprop_change() {\n    do_report_sysprop_change();\n\n#if defined(__ANDROID__)'
+        change('core/libutils/misc.cpp', marker,
+               marker.replace('#if defined(__ANDROID__)', '#if defined(__ANDROID__) && __ANDROID_API__ >= 29'))
     if major >= 24:
         # glr.cc is always pure with Bison 3.8. Route platform-only event
         # logging to the public NDK liblog API and keep all error paths.
