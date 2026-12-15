@@ -77,7 +77,7 @@ def candidates(work, kind, major):
         tag = ref.removeprefix('refs/tags/').removesuffix('^{}')
         if android := ANDROID.fullmatch(tag):
             api = levels.get(tuple(map(int, android.groups()[:2])))
-            if not api or (api != major if kind == 'build-tools' else api < major - 1):
+            if not api or api != major:
                 continue
         elif kind == 'platform-tools' and (pt := PLATFORM.fullmatch(tag)) and version_key(pt[1])[0] == major:
             api = major

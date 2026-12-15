@@ -71,6 +71,23 @@ AIDE+ 目前由 `SdkPackageMerge` 把 platform-tools 与 cmdline-tools 当作 bu
 所需文件时不使用其他版本冒充，也不写入索引。逐次 Actions 证据和跳过原因见
 `RESULTS.md`。
 
+## 版本发现、就近源码和无人值守回填
+
+- `build-tools` 每天读取 Google `repository2-3.xml` 的 `channel-0` 正式 Linux 包，发现 `21.0.0` 起的全部版本；平台工具读取同一目录并补充 Google 官方修订历史中每个大版本的最后一个正式版。单次最多 6 个版本，构建并发上限为 5，按新到旧持续清空积压。
+- 原生工具自动选择同一大版本内模板版本距离官方版本最近的 AOSP 标签；距离相同时取较新的标签。标签、模板、项目提交、原生工具列表和排除项写入 `aide-source.json`、Release source lock、索引 `source` 和 Release 说明。Java 工具仍从 Google Linux ZIP 取出并校验 SHA-1。
+- build-tools 的 companion 是索引中同大版本已发布的 platform-tools；没有同时代条目时选择已发布的最新稳定版并在索引中如实记录。
+- 失败最多每日重试一次、最多 3 次；随后写入 `failed.json` 并自动建立 `build-failure` issue。修复后可在 Actions 手动重跑 `release.yml`；成功发布会清除记录并关闭 issue。
+
+### 原生工具清单
+
+| build-tools 版本 | AOSP 构建的原生工具 |
+|---|---|
+| 21.x | `aapt`、`aidl`、`dexdump`、`zipalign`；没有 `aapt2`、`split-select` |
+| 22.x–25.x | `aapt`、`aidl`、`dexdump`、`split-select`、`zipalign`；没有 `aapt2` |
+| 26.x 及以后 | 上述工具加 `aapt2` |
+
+冒烟会按包内清单测试：aapt/aapt2 资源编译和链接、aidl Java 生成、zipalign；有 D8 或 DX 时生成 DEX，26 起另外运行 dexdump。不存在的旧工具不会被伪造。
+
 ## 许可
 
 仓库打包代码使用 MIT。包内各上游组件保留其许可证和 NOTICE。Google Android SDK 的专有部分不因本仓库的 MIT 许可而获得再分发授权。

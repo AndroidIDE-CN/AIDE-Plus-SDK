@@ -67,3 +67,12 @@ Android 16/17 的 Brotli include，以及按 Protobuf 版本选择 FastDeploy �
 与 Homu 的差异仍是：本仓库拆分 kind；只保留六个 Build Tools 原生核心工具和八个
 Platform Tools 工具；官方包中的 RenderScript、host linker/LLVM/BCC 文件不会冒充
 Android bionic 工具；cmdline-tools、licenses 由 AIDE+ 原有来源处理。
+
+
+## 2026-12-15 自动回填记录
+
+- 提交 `77d60a0` 启动自动发现、就近 AOSP 模板选择、失败记录和 issue 机制；`720928e`、`c08caa4`、`55ca272` 继续修复旧版移植。
+- 实际批次：[49441853977](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49441853977)；修复后单独重跑：[49446502912](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49446502912)。
+- 已发布并进入索引：build-tools `21.0.0`（[Release](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/tag/build-tools-21.0.0)，资源/zipalign/aidl/ARM64 ELF 通过；旧 DX 的 dexdump 结构检查记录为兼容性跳过）、platform-tools `36.0.2`、`37.0.3`。
+- 当前失败记录由 workflow 写入 `failed.json`：35.0.0、35.0.1（Android 15 `cgroup` API 兼容性）、36.0.0（ART aconfig 生成头）、21.0.0 的首次尝试（随后已成功）、37.0.3 的首次尝试（`mdnsresponder` 没有 r2 标签，随后改为 r1 并成功）。35.0.1 达到三次后自动打开 [issue #1](https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/issues/1)。
+- 旧版本本地交叉构建证据：Android 5.0–7.1 的 21–25 代表包共 24 个 ELF 通过 API 28 sysroot 检查；21 和 22–25 的原生清单见 README。

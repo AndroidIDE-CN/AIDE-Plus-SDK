@@ -72,6 +72,22 @@ bionic smoke suite. Older source tags that do not contain the files required by 
 port are kept out of the index rather than being substituted with another tag. See
 `RESULTS.md` for the run-by-run evidence and skip reasons.
 
+## Automatic discovery and nearest source
+
+The daily batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six oldest missing items per run with five concurrent builds, then continues on later runs.
+
+Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry.
+
+Failures retry at most once per day and three times total. The workflow records `failed.json`, opens one `build-failure` issue, and closes it after publication. Fix a version and manually rerun `release.yml`; the next scheduled run also retries it.
+
+| Build-tools versions | Native tools |
+|---|---|
+| 21.x | `aapt`, `aidl`, `dexdump`, `zipalign`; no `aapt2` or `split-select` |
+| 22.x–25.x | `aapt`, `aidl`, `dexdump`, `split-select`, `zipalign`; no `aapt2` |
+| 26.x onward | The preceding tools plus `aapt2` |
+
+Smoke tests follow each package inventory: resource compile/link with aapt/aapt2, Java generation with aidl, zipalign, and DEX generation with D8 or DX; dexdump runs from 26 onward.
+
 ## License
 
 Repository packaging code is MIT-licensed. Packages retain each upstream component's licenses and notices. This repository's MIT license does not grant redistribution rights for proprietary parts of the Google Android SDK.

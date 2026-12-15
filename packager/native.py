@@ -317,10 +317,18 @@ def adapt_port(port, kind, version):
                 f'soong_build_number[128] = "{version}"')
 
 
-def configure(work, kind, version, ndk, jobs, tools):
+def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     port = work / 'port'
     src = port / 'src'
     proto = src / 'protobuf'
+    mapping = mapping or {'template': version}
+    template_name = 'plat_tools' if kind == 'platform-tools' else 'build_tools'
+    template_path = src / 'development/sdk' / (template_name + '_source.prop_template')
+    require(template_path.is_file(), f'missing AOSP {template_name} source template')
+    source_version = re.search(r'^Pkg.Revision=(.+)$', template_path.read_text(), re.M)[1].strip()
+    source_version = source_version.replace('${PLATFORM_SDK_VERSION}', version.split('.')[0])
+    require(source_version == mapping['template'],
+            f'AOSP template {source_version} != selected mapping {mapping["template"]}')
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
     if (proto / 'third_party/utf8_range').exists():
@@ -405,7 +413,7 @@ if __name__ == '__main__':
     print('Selected AOSP:', mapping, flush=True)
     lock.update(mapping)
     pin = CONFIG['ports']['37' if major >= 36 else '35']
-    legacy = kind == 'build-tools' and major <= 30
+    legacy = kind == 'build-tools' and major <= 25
     if legacy:
         from .legacy import legacy_sources, build_legacy
         lock['port'] = 'packager/legacy'
@@ -423,4 +431,4 @@ if __name__ == '__main__':
     if legacy:
         build_legacy(work, lock, ndk, jobs)
     else:
-        configure(work, kind, version, ndk, jobs, lock['native'])
+        configure(work, kind, version, ndk, jobs, lock['native'], mapping)

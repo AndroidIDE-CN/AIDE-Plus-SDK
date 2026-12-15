@@ -72,8 +72,23 @@ def legacy_sources(src, tag, major, fetch):
     def project(item):
         name, (path, sparse) = item
         url = 'https://android.googlesource.com/platform/' + path
-        sha = fetch(url, src / name, 'refs/tags/' + tag, sparse)
-        return 'src/' + name, {'url': url, 'commit': sha, 'tag': tag}
+        refs = subprocess.check_output(['git', 'ls-remote', '--tags', '--refs', url], text=True)
+        available = [line.split('refs/tags/', 1)[1] for line in refs.splitlines()
+                     if 'refs/tags/' in line]
+        selected = tag if tag in available else None
+        if selected is None:
+            parsed = re.fullmatch(r'android-(\d+)\.(\d+)\.(\d+)_r\d+', tag)
+            require(parsed, f'invalid AOSP tag {tag}')
+            target = tuple(map(int, parsed.groups()))
+            tagged = []
+            for candidate in available:
+                match = re.fullmatch(r'android-(\d+)\.(\d+)\.(\d+)_r\d+', candidate)
+                if match and tuple(map(int, match.groups()))[:3] <= target:
+                    tagged.append((tuple(map(int, match.groups())), candidate))
+            require(tagged, f'{name}: no compatible AOSP tag for {tag}')
+            selected = max(tagged)[1]
+        sha = fetch(url, src / name, 'refs/tags/' + selected, sparse)
+        return 'src/' + name, {'url': url, 'commit': sha, 'tag': selected}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         return dict(pool.map(project, projects.items()))
 
