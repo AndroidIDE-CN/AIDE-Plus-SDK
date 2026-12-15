@@ -21,6 +21,12 @@ def prepare(src, major):
            'safe_mul(&size, size_t(maxCount), sizeof')
     change('dalvik/libdex/DexSwapVerify.cpp', 'safe_mul(NULL, (_count), (_elemSize))',
            'safe_mul(NULL, size_t(_count), size_t(_elemSize))')
+    if major >= 26:
+        change('core/libutils/RefBase.cpp', '#define DEBUG_REFS_CALLSTACK_ENABLED    1',
+               '#define DEBUG_REFS_CALLSTACK_ENABLED    0')
+        change('core/libutils/misc.cpp', '#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <vndksupport/linker.h>\n#endif',
+               '#if defined(__ANDROID__) && __has_include(<vndksupport/linker.h>)\n'
+               '#include <dlfcn.h>\n#include <vndksupport/linker.h>\n#endif')
     if major >= 24:
         # glr.cc is always pure with Bison 3.8. Route platform-only event
         # logging to the public NDK liblog API and keep all error paths.
@@ -55,7 +61,7 @@ def legacy_sources(src, tag, major, fetch):
     projects = {
         'base': ('frameworks/base', ['tools/aapt', 'tools/aidl', 'tools/split-select', 'tools/aapt2',
                                      'libs/androidfw', 'include/androidfw']),
-        'core': ('system/core', ['include', 'libutils', 'libcutils', 'liblog', 'libziparchive', 'base']),
+        'core': ('system/core', ['include', 'libutils', 'libcutils', 'liblog', 'libziparchive', 'base', 'libsystem/include', 'libbacktrace']),
         'build': ('build', ['tools/zipalign']), 'development': ('development', ['sdk']),
         'native': ('frameworks/native', ['include', 'libs/utils']),
         'dalvik': ('dalvik', ['dexdump', 'libdex', 'vm']),

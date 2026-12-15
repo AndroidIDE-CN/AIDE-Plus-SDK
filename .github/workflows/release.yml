@@ -126,9 +126,6 @@ jobs:
   record:
     if: ${{ always() && !cancelled() }}
     needs: [build, smoke, publish]
-    concurrency:
-      group: sdk-publication
-      queue: max
     runs-on: ubuntu-24.04
     permissions:
       contents: write
