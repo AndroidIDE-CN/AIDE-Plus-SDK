@@ -1,9 +1,9 @@
 {
   "build-tools-26.0.0": {
-    "attempts": 6,
-    "date": "2026-12-15T13:45:00.704762+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49551374099/attempts/1",
-    "reason": "build: fatal: couldn't find remote ref refs/tags/android-8.0.0_r51",
+    "attempts": 7,
+    "date": "2026-12-15T14:44:46.070046+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
+    "reason": "build: /usr/include/c++/13/bits/stl_tree.h:772:15: error: static assertion failed: comparison object must be invocable as const",
     "manual": true
   },
   "build-tools-26.0.1": {
