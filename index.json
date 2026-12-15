@@ -295,6 +295,49 @@
       ]
     },
     {
+      "id": "build-tools-33.0.2",
+      "kind": "build-tools",
+      "version": "33.0.2",
+      "label": "Build Tools 33.0.2",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-33.0.2/build-tools-33.0.2-aarch64-linux-android.tar.xz",
+      "sha256": "0b754df2310b41ac609bb4dd40273ded5ea094cd1d8209ca18f0f981564cadcf",
+      "size": 33964584,
+      "archiveRoot": "build-tools-33.0.2",
+      "minApi": 28,
+      "expandedSize": 160634354,
+      "prerelease": false,
+      "source": "原生工具由 android-13.0.0_r84 构建（AOSP 模板 33.0.2），Java 来自 Google 33.0.2",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-13.0.0_r84",
+        "template": "33.0.2",
+        "native": [
+          "aapt",
+          "aapt2",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-33.0.2/sources-lock-build-tools-33.0.2.json",
+          "sha256": "be1878b3c37509a90dd0ab65cce6608392acadf44b6797adf08dcb61b0dd7601"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r33.0.2-linux.zip",
+          "sha1": "9def17c815f46ac09024ebb674466d39d039255c",
+          "size": 56003588
+        }
+      },
+      "build": {
+        "packager": "12a2b78a924d31af0f1a4f1daa6699040c9f149c",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-33.0.3"
+      ]
+    },
+    {
       "id": "build-tools-33.0.0",
       "kind": "build-tools",
       "version": "33.0.0",
