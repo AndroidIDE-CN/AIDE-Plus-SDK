@@ -206,13 +206,13 @@ def prune_missing_port_sources(port):
 
     The checked-in standalone build port evolves faster than some Android source
     tags.  Keep using the actual selected AOSP tree and remove only literal
-    ``${SRC}`` C/C++ source-file arguments that do not exist in that tree; a
+    standalone ``${SRC}`` C/C++ source-list lines absent from that tree; a
     subsequent configure/build still fails if a required target has no usable
     implementation or symbols.
     """
     port = Path(port)
     src = port / 'src'
-    source = re.compile(r'\$\{SRC\}/([A-Za-z0-9_./+-]+\.(?:c|cc|cpp|cxx|s|S|asm))\b')
+    source = re.compile(r'^[ \t]*\$\{SRC\}/([A-Za-z0-9_./+-]+\.(?:c|cc|cpp|cxx|s|S|asm))[ \t]*$', re.M)
     removed = []
     definitions = [port / 'CMakeLists.txt']
     for directory in ('lib', 'build-tools', 'platform-tools'):

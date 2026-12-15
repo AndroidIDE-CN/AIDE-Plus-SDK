@@ -3,7 +3,7 @@ import re
 import concurrent.futures
 import subprocess
 
-from .. import API
+from .. import API, require
 
 
 def prepare(src, major):

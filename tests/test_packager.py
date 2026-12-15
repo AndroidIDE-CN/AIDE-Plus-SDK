@@ -93,7 +93,9 @@ class PackagerTest(unittest.TestCase):
             upstream = port / 'src/project/CMakeLists.txt'
             upstream.write_text('${SRC}/upstream-owned.cpp')
             cmake = port / 'lib/example.cmake'
-            cmake.write_text('add_library(example STATIC\n'
+            cmake.write_text('bison_target(Parser ${SRC}/project/parser.yy ${SRC}/project/parser.cpp)\n'
+                             'flex_target(Scanner ${SRC}/project/scanner.ll ${SRC}/project/scanner.cpp)\n'
+                             'add_library(example STATIC\n'
                              ' ${SRC}/project/old.cpp\n'
                              ' ${SRC}/project/new.cpp\n'
                              ' ${GENERATED_SOURCES}\n)\n')
@@ -102,6 +104,8 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('${SRC}/project/old.cpp', cmake.read_text())
             self.assertNotIn('${SRC}/project/new.cpp', cmake.read_text())
             self.assertIn('${GENERATED_SOURCES}', cmake.read_text())
+            self.assertIn('bison_target(Parser ${SRC}/project/parser.yy ${SRC}/project/parser.cpp)', cmake.read_text())
+            self.assertIn('flex_target(Scanner ${SRC}/project/scanner.ll ${SRC}/project/scanner.cpp)', cmake.read_text())
             self.assertEqual(upstream.read_text(), '${SRC}/upstream-owned.cpp')
 
     def test_archive_rejects_traversal_and_links(self):
