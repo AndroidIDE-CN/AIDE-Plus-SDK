@@ -67,7 +67,7 @@
         "date": "2026-12-14"
       },
       "companions": [
-        "platform-tools-36.0.1"
+        "platform-tools-36.0.2"
       ]
     },
     {
@@ -128,6 +128,44 @@
       "build": {
         "packager": "f0b08fde12ec10cc9815541f3879c47606e1cf4a",
         "date": "2026-12-14"
+      },
+      "companions": []
+    },
+    {
+      "id": "platform-tools-36.0.2",
+      "kind": "platform-tools",
+      "version": "36.0.2",
+      "label": "Platform Tools 36.0.2",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-36.0.2/platform-tools-36.0.2-aarch64-linux-android.tar.xz",
+      "sha256": "45b53fa658c0fccec3568e50c8e095c8c32cac813a66cd4b59c1cc6edb40f9fa",
+      "size": 3034176,
+      "archiveRoot": "platform-tools-36.0.2",
+      "minApi": 28,
+      "expandedSize": 11390701,
+      "prerelease": false,
+      "source": "原生工具由 android-16.0.0_r4 构建（AOSP 模板 36.0.1）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-16.0.0_r4",
+        "template": "36.0.1",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-36.0.2/sources-lock-platform-tools-36.0.2.json",
+          "sha256": "fbecb65923f12ff99a62abf761d2e8801df5c16ee1edb9759c2d8f1b51d3d041"
+        }
+      },
+      "build": {
+        "packager": "77d60a022d6db43730799d145053cbefda2650eb",
+        "date": "2026-12-15"
       },
       "companions": []
     },
