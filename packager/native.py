@@ -330,10 +330,19 @@ def adapt_port(port, kind, version):
     other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
     omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
     adapt_dependency_layout(port)
-    if major <= 33:
-        # Android 12/13 ART explicitly rejects C++20; use its original C++17
-        # dialect instead of the newer port's project-wide default.
-        replace('CMakeLists.txt', 'set(CMAKE_CXX_STANDARD 20)', 'set(CMAKE_CXX_STANDARD 17)')
+    if major <= 33 and kind == 'build-tools':
+        # ART predates C++20, while incfs uses C++20. Keep the dialect scoped
+        # to the four ART targets rather than changing unrelated libraries.
+        with (port / 'build-tools/dexdump.cmake').open('a') as out:
+            out.write('\nset_target_properties(libartbase libdexfile libartpalette dexdump '
+                      'PROPERTIES CXX_STANDARD 17)\n')
+    if major <= 32:
+        boring = src / 'boringssl'
+        if not (boring / 'CMakeLists.txt').exists():
+            boring /= 'src'
+        with (boring / 'CMakeLists.txt').open('a') as out:
+            out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
+                      'target_compile_options(${t} PRIVATE -Wno-error)\nendif()\nendforeach()\n')
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
@@ -363,8 +372,8 @@ def adapt_port(port, kind, version):
         e2.write_text(text)
         # Standalone host tools have no Android aconfig service. Use read-only defaults.
         for filename, prefix, flags in (
-            ('base/libs/androidfw/include/android_content_res.h', 'android_content_res',
-             ['resource_readwrite_flags', 'xml_file_size_limit']),
+                  ('base/libs/androidfw/include/android_content_res.h', 'android_content_res',
+             ['resource_readwrite_flags', 'xml_file_size_limit', 'bag_readwrite_flags']),
             ('art/libartbase/com_android_art_native_flags.h', 'com_android_art_native_flags', ['test_rw']),
             ('art/libartbase/com_android_art_rw_flags.h', 'com_android_art_rw_flags',
              ['test_rw_flag', 'read_only_dynamic_code_load_ww_log', 'read_only_dynamic_code_load_throw_exception'])):
