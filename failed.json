@@ -55,54 +55,19 @@
     "reason": "build: clang: error: no such file or directory: '('",
     "manual": false
   },
-  "build-tools-23.0.1": {
-    "attempts": 2,
-    "date": "2026-12-15T03:19:15.676764+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
   "build-tools-23.0.2": {
-    "attempts": 2,
-    "date": "2026-12-15T03:18:54.154846+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T11:24:42.266596+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: ld.lld: error: undefined symbol: __android_log_error_write",
+    "manual": true
   },
   "build-tools-23.0.3": {
-    "attempts": 2,
-    "date": "2026-12-15T03:18:46.114307+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
-  "build-tools-24.0.0": {
-    "attempts": 2,
-    "date": "2026-12-15T03:19:04.328206+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
-  "build-tools-24.0.1": {
-    "attempts": 2,
-    "date": "2026-12-15T03:19:00.790293+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
-  "build-tools-24.0.2": {
-    "attempts": 1,
-    "date": "2026-12-15T03:02:41.030239+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
-  },
-  "build-tools-24.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T03:02:48.627782+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451099546/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T11:24:29.275083+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: ld.lld: error: undefined symbol: __android_log_error_write",
+    "manual": true
   },
   "build-tools-26.0.0": {
     "attempts": 1,
@@ -348,12 +313,5 @@
     "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
     "reason": "build: CMake Error at lib/libbase.cmake:17 (add_library):",
     "manual": false
-  },
-  "platform-tools-33.0.3": {
-    "attempts": 3,
-    "date": "2026-12-15T11:01:21.290629+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49523530101/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-33.0.3/native/port/src/adb/tls/include/adb/tls/tls_connection.h:51:31: error: no template named 'function' in namespace 'std'",
-    "manual": true
   }
 }
