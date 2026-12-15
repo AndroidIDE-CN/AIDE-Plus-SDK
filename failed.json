@@ -147,51 +147,51 @@
     "manual": false
   },
   "build-tools-30.0.3": {
-    "attempts": 2,
-    "date": "2026-12-15T10:59:52.407439+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49523535837/attempts/1",
+    "attempts": 3,
+    "date": "2026-12-15T11:49:24.810527+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r48",
-    "manual": false
+    "manual": true
   },
   "build-tools-31.0.0": {
-    "attempts": 2,
-    "date": "2026-12-15T11:30:02.676826+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49529436760/attempts/1",
-    "reason": "build: CMake Error at src/abseil-cpp/CMake/AbseilHelpers.cmake:350 (message):",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T11:48:52.826122+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
+    "manual": true
   },
   "build-tools-32.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T10:39:38.127229+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at CMakeLists.txt:71 (add_subdirectory):",
+    "attempts": 2,
+    "date": "2026-12-15T11:47:36.093465+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-32.0.0/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
     "manual": false
   },
   "build-tools-33.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T10:37:38.050922+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T11:46:22.777163+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.0/native/port/src/incremental_delivery/incfs/path.cpp:74:14: error: no member named 'starts_with' in 'std::string_view'",
     "manual": false
   },
   "build-tools-33.0.1": {
-    "attempts": 1,
-    "date": "2026-12-15T10:37:55.350026+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T11:46:18.170002+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.1/native/port/src/incremental_delivery/incfs/incfs.cpp:112:49: error: no member named 'starts_with' in 'std::string'",
     "manual": false
   },
   "build-tools-33.0.2": {
-    "attempts": 1,
-    "date": "2026-12-15T10:35:04.999901+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T11:45:53.810441+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.2/native/port/src/incremental_delivery/incfs/path.cpp:74:14: error: no member named 'starts_with' in 'std::string_view'",
     "manual": false
   },
   "build-tools-33.0.3": {
-    "attempts": 7,
-    "date": "2026-12-15T11:38:29.556326+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49530248156/attempts/1",
+    "attempts": 8,
+    "date": "2026-12-15T11:45:22.797613+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531183350/attempts/1",
     "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/art/libartbase/base/string_view_cpp20.h:27:2: error: \"When upgrading to C++20, remove this error and file a bug to remove this workaround.\"",
     "manual": true
   },
@@ -238,24 +238,24 @@
     "manual": false
   },
   "platform-tools-30.0.5": {
-    "attempts": 1,
-    "date": "2026-12-15T10:41:14.380337+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "attempts": 2,
+    "date": "2026-12-15T11:48:11.582263+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
     "reason": "build: fatal: couldn't find remote ref refs/tags/platform-tools-30.0.5",
     "manual": false
   },
   "platform-tools-31.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T10:40:21.689352+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at CMakeLists.txt:71 (add_subdirectory):",
+    "attempts": 2,
+    "date": "2026-12-15T11:48:48.786523+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-31.0.3/native/port/src/boringssl/src/crypto/fipsmodule/bn/generic.c:597:51: error: argument 'a' of type 'const uint64_t[8]' (aka 'const unsigned long[8]') with mismatched bound [-Werror,-Warray-parameter]",
     "manual": false
   },
   "platform-tools-32.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T10:38:47.870979+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libbase.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T11:45:14.264600+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-32.0.0/native/port/src/boringssl/src/crypto/x509/t_x509.c:321:18: error: variable 'l' set but not used [-Werror,-Wunused-but-set-variable]",
     "manual": false
   }
 }
