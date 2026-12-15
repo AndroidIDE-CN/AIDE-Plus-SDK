@@ -6,9 +6,9 @@ This repository provides Android SDK `build-tools` and `platform-tools` that can
 
 ## Build sources
 
-- Native tools are built from Android release tags and project commits pinned in `sources.json`. The CMake build definitions come from [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools), used under Apache-2.0; they provide build wiring while the tool sources come from AOSP. Homu scripts and output archives are not copied.
+- Native tools are built from the AOSP release tag in the same major with the nearest source template; ties select the newer AOSP tag. Android 8 and newer use CMake definitions from [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools), retained under Apache-2.0. Android 5–7 use the minimal CMake definitions written in this repository's `packager/legacy/` to add a cross-build entry point to sources that originally used Android.mk. Tool sources always come from AOSP. Homu scripts and output archives are not copied.
 - Java files in `build-tools` (`d8`, `apksigner`, `lib/*.jar`, `core-lambda-stubs.jar`, and related files) come from Google's official Linux ZIP. The packager checks the file size and SHA-1 against Google's `repository2-3.xml`, and checks the ZIP's `source.properties` against the official version.
-- `platform-tools` is released separately with its own official component version. The builder requires the checked-out AOSP revision template to match that version; approximate mappings are research notes, not release inputs.
+- `platform-tools` is released separately with its own official component version: the last stable version from each major, starting with the earliest major that has an AOSP source tag. It uses the same nearest-template rule as `build-tools`.
 - `cmdline-tools` are not repackaged. Section 3.4 of Google's [Android SDK Terms and Conditions](https://developer.android.com/studio/terms) restricts redistribution of the SDK and its parts. Section 3.5 only delegates components actually licensed as open source to their individual licenses. The `sdkmanager` command-line tools are not licensed as open-source components, so this repository does not distribute them.
 
 ## AOSP version mapping
@@ -78,7 +78,7 @@ The daily batch reads every stable `channel-0` Linux build-tools package in Goog
 
 Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry.
 
-Failures retry at most once per day and three times total. The workflow records `failed.json`, opens one `build-failure` issue, and closes it after publication. Fix a version and manually rerun `release.yml`; the next scheduled run also retries it.
+Failures retry no sooner than 24 hours and at most three times by default. The workflow records `failed.json`, opens one `build-failure` issue, and closes it after publication. Fix one version and manually rerun `release.yml`, or set `retry_failed` in `batch.yml` to immediately retry the backlog while preserving its attempt counts.
 
 | Build-tools versions | Native tools |
 |---|---|

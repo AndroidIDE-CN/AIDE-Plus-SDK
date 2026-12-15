@@ -15,6 +15,7 @@ from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
+from packager.native import adapt_aapt2_flag_remover
 from packager.upstream import get_official_package
 
 
@@ -32,6 +33,8 @@ class PackagerTest(unittest.TestCase):
         for i in range(3):
             update(records, 'build-tools-35.0.1', str(i), 'missing dependency', now)
             self.assertFalse(plan(official, set(), records, 1, now=now)[0]['include'])
+            self.assertEqual(plan(official, set(), records, 1, now=now, retry_failed=True)[0]['include'],
+                             [{'kind': 'build-tools', 'version': '35.0.1'}])
             now += timedelta(days=1)
             self.assertEqual(bool(plan(official, set(), records, 1, now=now)[0]['include']), i < 2)
         update(records, 'build-tools-35.0.1', 'success', '', now)
@@ -47,6 +50,26 @@ class PackagerTest(unittest.TestCase):
         self.assertEqual(api_levels('<tr><td>L</td><td>12</td><td>API level 32</td><td>12.1</td></tr>'),
                          {(12, 1): 32})
         self.assertEqual(history('<h4>37.0.4</h4><h4>36.0.2 (Sep 2025)</h4>', '37.0.3'), {'36.0.2'})
+
+    def test_aapt2_flag_remover_is_added_for_both_source_layouts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            link = root / 'base/tools/aapt2/link'
+            link.mkdir(parents=True)
+            cmake = root / 'aapt2.cmake'
+            anchor = '${SRC}/base/tools/aapt2/link/FeatureFlagsFilter.cpp'
+            cmake.write_text(anchor + '\n')
+
+            old = link / 'FlagDisabledResourceRemover.cpp'
+            old.write_text('old source')
+            self.assertEqual(adapt_aapt2_flag_remover(root, cmake), old.name)
+            self.assertIn(old.name, cmake.read_text())
+
+            new = link / 'FlagNotEnabledResourceRemover.cpp'
+            new.write_text('new source')
+            self.assertEqual(adapt_aapt2_flag_remover(root, cmake), new.name)
+            self.assertIn(new.name, cmake.read_text())
+            self.assertNotIn(old.name, cmake.read_text())
 
     def test_archive_is_safe_and_repeatable(self):
         with tempfile.TemporaryDirectory() as directory:

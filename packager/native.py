@@ -178,6 +178,29 @@ def art_definitions(port):
         out.write(')\n')
 
 
+def adapt_aapt2_flag_remover(src, cmake_file):
+    """Add the flag remover implementation selected by this AOSP source tree."""
+    link = Path(src) / 'base/tools/aapt2/link'
+    old_remover = 'FlagDisabledResourceRemover.cpp'
+    new_remover = 'FlagNotEnabledResourceRemover.cpp'
+    if (link / new_remover).is_file():
+        remover = new_remover
+        text = Path(cmake_file).read_text()
+        Path(cmake_file).write_text(text.replace(old_remover[:-4], new_remover[:-4]))
+    else:
+        remover = old_remover
+    source = '${SRC}/base/tools/aapt2/link/' + remover
+    path = Path(cmake_file)
+    text = path.read_text()
+    if source not in text:
+        anchor = '${SRC}/base/tools/aapt2/link/FeatureFlagsFilter.cpp'
+        require(anchor in text, 'aapt2 CMake port has no resource-linker insertion point')
+        path.write_text(text.replace(anchor, anchor + '\n    ' + source))
+    require((link / remover).is_file() and source in path.read_text(),
+            'selected AAPT2 flag remover is not built')
+    return remover
+
+
 def adapt_port(port, kind, version):
     """Select the Android.bp source layout independently of the CMake port tag."""
     src = port / 'src'
@@ -235,8 +258,12 @@ def adapt_port(port, kind, version):
             if not path.exists():
                 path.write_text('#pragma once\n' + ''.join(
                     f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
-    if major >= 35 and (src / 'base/tools/aapt2/link/FlagNotEnabledResourceRemover.cpp').is_file():
-        replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
+    if major >= 35:
+        # Android 15 added the flag-disabled resource remover after the pinned
+        # CMake port's source list was written. Android 16 renamed the source
+        # and class. Select the implementation present in the checked-out AOSP
+        # tree and make sure the port actually compiles it.
+        adapt_aapt2_flag_remover(src, port / 'build-tools/aapt2.cmake')
     if major >= 36:
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
@@ -253,8 +280,6 @@ def adapt_port(port, kind, version):
                     '    ${SRC}/adb/client/usb_linux_netlink.cpp\n')
         replace('platform-tools/adb.cmake', '${SRC}/protobuf/src',
                 '${SRC}/protobuf/src\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
-        if (src / 'base/tools/aapt2/link/FlagNotEnabledResourceRemover.cpp').is_file():
-            replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
         replace('build-tools/dexdump.cmake', 'malloc_arena_pool.cc', 'calloc_arena_pool.cc')
         omit('build-tools/dexdump.cmake', '/compact_dex_file.cc', '/compact_offset_table.cc',
              '/dex_file_layout.cc')

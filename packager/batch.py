@@ -18,7 +18,7 @@ def platform_versions(official):
     return versions | history(page(HISTORY), max(versions, key=version_key))
 
 
-def plan(official, published, failures, limit, historical=(), now=None):
+def plan(official, published, failures, limit, historical=(), now=None, retry_failed=False):
     now = now or datetime.now(timezone.utc)
     candidates = set()
     platforms = set(historical)
@@ -37,9 +37,9 @@ def plan(official, published, failures, limit, historical=(), now=None):
             continue
         if tag in CONFIG['skip']:
             skipped[tag] = CONFIG['skip'][tag]
-        elif failed and failed['attempts'] >= MAX_ATTEMPTS:
+        elif failed and failed['attempts'] >= MAX_ATTEMPTS and not retry_failed:
             skipped[tag] = 'manual intervention: ' + failed['run']
-        elif failed and now < datetime.fromisoformat(failed['date']) + timedelta(days=1):
+        elif failed and not retry_failed and now < datetime.fromisoformat(failed['date']) + timedelta(days=1):
             skipped[tag] = 'retry after 24h: ' + failed['run']
         else:
             selected.append({'kind': kind, 'version': version})
@@ -50,6 +50,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--limit', type=int, choices=range(1, 65), default=6)
     parser.add_argument('--through', type=int, default=0, help='only backfill build-tools through this major')
+    parser.add_argument('--retry-failed', action='store_true',
+                        help='manually retry failures without waiting or resetting their attempt history')
     args = parser.parse_args()
     data = releases()
     published = {r['tagName'] for r in data if not r['isDraft'] and not r['isPrerelease'] and
@@ -58,7 +60,8 @@ def main():
     official = repository_packages()
     if args.through:
         official = {k: p for k, p in official.items() if k[0] == 'build-tools' and version_key(k[2])[0] <= args.through}
-    matrix, skipped = plan(official, published, failures, args.limit, () if args.through else platform_versions(official))
+    matrix, skipped = plan(official, published, failures, args.limit,
+                           () if args.through else platform_versions(official), retry_failed=args.retry_failed)
     for tag, why in sorted(skipped.items()):
         print(f'Skip {tag}: {why}', file=sys.stderr)
     print(json.dumps(matrix, separators=(',', ':')))

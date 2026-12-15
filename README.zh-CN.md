@@ -6,9 +6,9 @@
 
 ## 构建来源
 
-- AOSP 原生工具从 `sources.json` 钉住的 Android 发布标签及各项目提交构建。CMake 构建定义来自 [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools)，按其 Apache-2.0 许可使用；它只提供构建接线，工具源码来自 AOSP。我们没有复制 Homu 的打包脚本或产物。
+- AOSP 原生工具从同大版本内模板版本最接近的 Android 发布标签及各项目提交构建；差距相同则取较新的 AOSP 标签。Android 8 及更新版本使用 [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools) 的 CMake 构建定义，按 Apache-2.0 许可保留其声明；Android 5–7 使用本仓库 `packager/legacy/` 下自写的最小 CMake 定义，为原来只有 Android.mk 的源码补上交叉构建入口。工具源码始终来自 AOSP。没有复制 Homu 的打包脚本或产物。
 - `build-tools` 的 Java 文件（`d8`、`apksigner`、`lib/*.jar`、`core-lambda-stubs.jar` 等）来自 Google Linux 官方 ZIP。下载前按 Google `repository2-3.xml` 核对文件大小和 SHA-1，归档内 `source.properties` 还必须与官方版本一致。
-- `platform-tools` 单独按官方版本发布。构建器要求 AOSP 模板版本与发布版本一致；近似映射只用于调研，不用于发布。
+- `platform-tools` 单独按官方版本发布；从能找到 AOSP 源码标签的大版本开始，每个大版本发布最后一个稳定版。它与 `build-tools` 使用相同的就近模板规则。
 - `cmdline-tools` 不重打包。Google《Android SDK Terms and Conditions》第 3.4 节限制 SDK 及其部分的再分发；第 3.5 节只将真正按开源许可证发布的组件交给各自许可证。`sdkmanager` 命令行工具本身不作为开源组件授权，因此本仓库不分发它。
 
 ## AOSP 版本对应
@@ -76,7 +76,7 @@ AIDE+ 目前由 `SdkPackageMerge` 把 platform-tools 与 cmdline-tools 当作 bu
 - `build-tools` 每天读取 Google `repository2-3.xml` 的 `channel-0` 正式 Linux 包，发现 `21.0.0` 起的全部版本；平台工具读取同一目录并补充 Google 官方修订历史中每个大版本的最后一个正式版。单次最多 6 个版本，构建并发上限为 5，按新到旧持续清空积压。
 - 原生工具自动选择同一大版本内模板版本距离官方版本最近的 AOSP 标签；距离相同时取较新的标签。标签、模板、项目提交、原生工具列表和排除项写入 `aide-source.json`、Release source lock、索引 `source` 和 Release 说明。Java 工具仍从 Google Linux ZIP 取出并校验 SHA-1。
 - build-tools 的 companion 是索引中同大版本已发布的 platform-tools；没有同时代条目时选择已发布的最新稳定版并在索引中如实记录。
-- 失败最多每日重试一次、最多 3 次；随后写入 `failed.json` 并自动建立 `build-failure` issue。修复后可在 Actions 手动重跑 `release.yml`；成功发布会清除记录并关闭 issue。
+- 失败默认至少间隔 24 小时重试，最多 3 次；随后写入 `failed.json` 并自动建立 `build-failure` issue。修复后可手动重跑单版本 `release.yml`，也可在 `batch.yml` 选择 `retry_failed` 立即重试积压错误；该选项保留每版原有尝试次数。成功发布会清除记录并关闭 issue。
 
 ### 原生工具清单
 

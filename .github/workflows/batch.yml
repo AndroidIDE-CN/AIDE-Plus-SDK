@@ -13,6 +13,10 @@ on:
         type: number
         description: Maximum packages (1-64)
         default: 6
+      retry_failed:
+        type: boolean
+        description: Retry failed versions now after a fix
+        default: false
 
 permissions: {}
 
@@ -34,8 +38,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           THROUGH: ${{ inputs.through || 0 }}
           LIMIT: ${{ inputs.limit || 6 }}
+          RETRY_FAILED: ${{ inputs.retry_failed || false }}
         run: |
-          matrix=$(python3 -m packager.batch --limit "$LIMIT" --through "$THROUGH")
+          retry=()
+          if [[ "$RETRY_FAILED" == true ]]; then retry+=(--retry-failed); fi
+          matrix=$(python3 -m packager.batch --limit "$LIMIT" --through "$THROUGH" "${retry[@]}")
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'Release candidates: `%s`\n' "$matrix" >> "$GITHUB_STEP_SUMMARY"
 
