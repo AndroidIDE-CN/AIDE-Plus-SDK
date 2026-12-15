@@ -364,10 +364,10 @@
     "manual": false
   },
   "platform-tools-33.0.3": {
-    "attempts": 2,
-    "date": "2026-12-15T10:47:47.857230+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49521505072/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-33.0.3/native/port/src/adb/adb_mdns.h:53:14: error: no template named 'function' in namespace 'std'",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T11:01:21.290629+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49523530101/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-33.0.3/native/port/src/adb/tls/include/adb/tls/tls_connection.h:51:31: error: no template named 'function' in namespace 'std'",
+    "manual": true
   }
 }
