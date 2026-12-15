@@ -109,7 +109,12 @@ def sources(work, port, tag, pin):
         require(source.is_dir(), f'{target}: no split project tag or monolithic source {origin}/{subdir}')
         destination = port / target
         if destination.exists():
-            shutil.rmtree(destination)
+            # No checkout was fetched for an alias. Refuse a nonempty path
+            # rather than replacing a previous source tree.
+            destination.rmdir()
+        if target in ('src/logging', 'src/unwinding'):
+            destination.mkdir()
+            destination /= subdir
         destination.symlink_to(source, target_is_directory=True)
         projects[target] = {'url': projects[origin]['url'], 'commit': projects[origin]['commit'],
                             'tag': projects[origin]['tag'], 'path': origin + '/' + subdir}
@@ -325,6 +330,10 @@ def adapt_port(port, kind, version):
     other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
     omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
     adapt_dependency_layout(port)
+    if major <= 33:
+        # Android 12/13 ART explicitly rejects C++20; use its original C++17
+        # dialect instead of the newer port's project-wide default.
+        replace('CMakeLists.txt', 'set(CMAKE_CXX_STANDARD 20)', 'set(CMAKE_CXX_STANDARD 17)')
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
@@ -474,8 +483,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
             absl_dir.symlink_to(src / 'abseil-cpp')
     run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
-        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', '-DPCRE2_BUILD_TESTS=OFF',
-        '-DPCRE2_BUILD_PCRE2GREP=OFF', '-DLZ4_BUILD_CLI=OFF', '-DLZ4_BUILD_LEGACY_LZ4C=OFF',
+        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',
         f'-DFETCHCONTENT_SOURCE_DIR_ABSL={src}/abseil-cpp',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1')
     run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
@@ -495,12 +503,6 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         path.write_text(path.read_text().replace('frameworks/base/tools/aapt2/', ''))
     absl = src / 'abseil-cpp/CMakeLists.txt'
     absl.write_text(absl.read_text().replace('/usr/src/googletest', '${CMAKE_SOURCE_DIR}/src/googletest'))
-    # Some Abseil releases check for gtest while configuring even when tests
-    # are disabled. The port never builds tests, so provide a minimal target
-    # from the checked-out GoogleTest source before adding Abseil.
-    gtest_cmake = src / 'googletest/CMakeLists.txt'
-    if gtest_cmake.is_file():
-        gtest_cmake.write_text(gtest_cmake.read_text() + '\nif(NOT TARGET gtest)\n  add_library(gtest INTERFACE)\nendif()\n')
     gtest = src / 'boringssl/src/third_party/googletest'
     if gtest.parent.exists() and not gtest.exists():
         gtest.symlink_to(src / ('googletest/googletest' if not (src / 'boringssl/CMakeLists.txt').exists() else 'googletest'))
@@ -527,6 +529,8 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
+        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', '-DPCRE2_BUILD_TESTS=OFF',
+        '-DPCRE2_BUILD_PCRE2GREP=OFF', '-DLZ4_BUILD_CLI=OFF', '-DLZ4_BUILD_LEGACY_LZ4C=OFF',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1')
     run('cmake', '--build', build, '-j', jobs, '--target', *tools)
 
