@@ -152,12 +152,5 @@
     "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452180379/attempts/1",
     "reason": "build: ld.lld: error: undefined symbol: vtable for aapt::FlagDisabledResourceRemover",
     "manual": true
-  },
-  "build-tools-36.0.0": {
-    "attempts": 4,
-    "date": "2026-12-15T03:11:48.676277+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49451121116/attempts/1",
-    "reason": "smoke: subprocess.CalledProcessError: Command '['docker', 'run', '--rm', '--platform=linux/arm64', '--network=none', '-v', '/home/runner/work/_temp/package/build-tools-36.0.0:/pkg:ro', '-v', '/tmp/aide-sdk-smoke-rvv3l25a:/smoke', '--entrypoint', '/system/bin/sh', 'termux/termux-docker@sha256:79a8f193dbe58ff951313341e5951588183b3a48debc082395939fdf415f2f32', '-c', 'test -x /system/bin/linker64 && set -eux\\ncd /smoke\\nbt=/pkg/android-sdk/build-tools/36.0.0\\n$bt/aapt version\\n$bt/aapt package -f -M AndroidManifest.xml -S res -F app.apk\\n$bt/aapt dump bad",
-    "manual": true
   }
 }
