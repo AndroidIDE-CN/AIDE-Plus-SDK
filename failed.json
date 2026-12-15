@@ -7,10 +7,10 @@
     "manual": false
   },
   "build-tools-35.0.0": {
-    "attempts": 1,
-    "date": "2026-12-15T01:54:37.784571+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49441853977/attempts/1",
-    "reason": "build: CMake Error at lib/libprocessgroup.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T02:24:15.100454+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49444673998/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-35.0.0/native/port/src/core/libprocessgroup/cgroup_map.cpp:222:40: error: 'ACgroupController_getMaxActivationDepth' is unavailable: introduced in Android 36 android",
     "manual": false
   },
   "build-tools-35.0.1": {
