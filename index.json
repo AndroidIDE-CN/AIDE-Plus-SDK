@@ -588,6 +588,48 @@
       ]
     },
     {
+      "id": "build-tools-23.0.3",
+      "kind": "build-tools",
+      "version": "23.0.3",
+      "label": "Build Tools 23.0.3",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-23.0.3/build-tools-23.0.3-aarch64-linux-android.tar.xz",
+      "sha256": "81c116114379f0b9d064d7a77e66a09947a60a8f062cba6119b8ff6160cc31ec",
+      "size": 14863236,
+      "archiveRoot": "build-tools-23.0.3",
+      "minApi": 28,
+      "expandedSize": 43409094,
+      "prerelease": false,
+      "source": "原生工具由 android-6.0.1_r81 构建（AOSP 模板 23.0.2），Java 来自 Google 23.0.3；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-6.0.1_r81",
+        "template": "23.0.2",
+        "native": [
+          "aapt",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-23.0.3/sources-lock-build-tools-23.0.3.json",
+          "sha256": "b6b2692efda89eca9ccbf63ee4bebdf1aa5712a3562254ca30d70928e87a594e"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r23.0.3-linux.zip",
+          "sha1": "368f2600feac7e9b511b82f53d1f2240ae4a91a3",
+          "size": 40733174
+        }
+      },
+      "build": {
+        "packager": "1889066f530e9613e65902f7c3aa3358ab31ed3b",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-37.0.3"
+      ]
+    },
+    {
       "id": "build-tools-23.0.1",
       "kind": "build-tools",
       "version": "23.0.1",
