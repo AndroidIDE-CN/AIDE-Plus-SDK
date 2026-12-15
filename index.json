@@ -33,7 +33,7 @@
         "date": "2026-12-14"
       },
       "companions": [
-        "platform-tools-37.0.0"
+        "platform-tools-37.0.3"
       ]
     },
     {
@@ -142,8 +142,46 @@
         "date": "2026-12-15"
       },
       "companions": [
-        "platform-tools-37.0.0"
+        "platform-tools-37.0.3"
       ]
+    },
+    {
+      "id": "platform-tools-37.0.3",
+      "kind": "platform-tools",
+      "version": "37.0.3",
+      "label": "Platform Tools 37.0.3",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-37.0.3/platform-tools-37.0.3-aarch64-linux-android.tar.xz",
+      "sha256": "d9f911fdda6593154b6a3f9b6e10f681d48aa2cc86867616e7b50d7c49278675",
+      "size": 3169084,
+      "archiveRoot": "platform-tools-37.0.3",
+      "minApi": 28,
+      "expandedSize": 12144821,
+      "prerelease": false,
+      "source": "原生工具由 android-17.0.0_r1 构建（AOSP 模板 37.0.0）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-17.0.0_r1",
+        "template": "37.0.0",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-37.0.3/sources-lock-platform-tools-37.0.3.json",
+          "sha256": "663cee09af59f7df1ec12aa389beabd1ae5eeda35fca8bf9e1a2731df533ed73"
+        }
+      },
+      "build": {
+        "packager": "720928eb21212bc4fc70be9f32cd5ad465fc5d21",
+        "date": "2026-12-15"
+      },
+      "companions": []
     },
     {
       "id": "platform-tools-37.0.0",
