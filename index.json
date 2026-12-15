@@ -71,6 +71,49 @@
       ]
     },
     {
+      "id": "build-tools-36.0.0",
+      "kind": "build-tools",
+      "version": "36.0.0",
+      "label": "Build Tools 36.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-36.0.0/build-tools-36.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "1971971d23898d04babe8f72957f1edaa3b9faa43186013c2abefd3a2825db40",
+      "size": 15727884,
+      "archiveRoot": "build-tools-36.0.0",
+      "minApi": 28,
+      "expandedSize": 31528920,
+      "prerelease": false,
+      "source": "原生工具由 android-16.0.0_r3 构建（AOSP 模板 36.0.0），Java 来自 Google 36.0.0",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-16.0.0_r3",
+        "template": "36.0.0",
+        "native": [
+          "aapt",
+          "aapt2",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-36.0.0/sources-lock-build-tools-36.0.0.json",
+          "sha256": "e793773ea815bd6c2c5724809f4bdc3c96d10610afcd3ce465b0f8c0ed7aaf89"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r36_linux.zip",
+          "sha1": "b0b6376977657e8ad9b969bacf4093601da2c6fb",
+          "size": 63737259
+        }
+      },
+      "build": {
+        "packager": "d33440257d650aa0a6f0c6de4e65fc3b35e9551c",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-36.0.2"
+      ]
+    },
+    {
       "id": "build-tools-34.0.0",
       "kind": "build-tools",
       "version": "34.0.0",
