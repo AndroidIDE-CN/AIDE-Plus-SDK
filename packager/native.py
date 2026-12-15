@@ -393,6 +393,18 @@ def omit_optional_project(port, project):
                                      not (project == 'fmtlib' and line.strip() == '${SRC}/fmtlib/include')))
 
 
+def link_protobuf_abseil(src):
+    """Link AOSP protobuf to its checked-out Abseil tree when both exist."""
+    src = Path(src)
+    proto = src / 'protobuf'
+    bundled = proto / 'third_party/abseil-cpp'
+    abseil = src / 'abseil-cpp'
+    if (proto / 'third_party/utf8_range').exists() and abseil.is_dir() and not bundled.exists():
+        bundled.symlink_to(abseil)
+        return True
+    return False
+
+
 def adapt_port(port, kind, version, omitted_projects=()):
     """Select the Android.bp source layout independently of the CMake port tag."""
     src = port / 'src'
@@ -450,6 +462,10 @@ def adapt_port(port, kind, version, omitted_projects=()):
             out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
                       'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
                       '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n')
+        with (port / 'CMakeLists.txt').open('a') as out:
+            out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
+                      'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
+                      'endif()\nendforeach()\n')
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():
@@ -596,11 +612,9 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
             f'AOSP template {source_version} != selected mapping {mapping["template"]}')
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
-    if (proto / 'third_party/utf8_range').exists():
-        # AOSP checks out Abseil next to protobuf instead of inside its submodule.
-        absl_dir = proto / 'third_party/abseil-cpp'
-        if not absl_dir.exists():
-            absl_dir.symlink_to(src / 'abseil-cpp')
+    # AOSP sometimes checks out Abseil next to protobuf instead of as its
+    # submodule. Older trees can omit Abseil entirely; don't create a dangling link.
+    link_protobuf_abseil(src)
     run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',

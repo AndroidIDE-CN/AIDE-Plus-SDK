@@ -16,7 +16,7 @@ from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
 from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout,
-                             omit_optional_project, optional_project_reason,
+                             link_protobuf_abseil, omit_optional_project, optional_project_reason,
                              prune_build_tools_optional_libraries, prune_missing_port_sources)
 from packager.upstream import get_official_package
 
@@ -191,6 +191,13 @@ class PackagerTest(unittest.TestCase):
             self.assertNotIn('openscreen', (port / 'CMakeLists.txt').read_text())
             self.assertNotIn('libopenscreen.cmake', (port / 'lib/CMakeLists.txt').read_text())
             self.assertNotIn('libopenscreen', (port / 'platform-tools/adb.cmake').read_text())
+
+    def test_protobuf_does_not_link_a_missing_abseil_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            (src / 'protobuf/third_party/utf8_range').mkdir(parents=True)
+            self.assertFalse(link_protobuf_abseil(src))
+            self.assertFalse((src / 'protobuf/third_party/abseil-cpp').exists())
 
     def test_aapt2_sources_follow_selected_aosp_android_bp(self):
         with tempfile.TemporaryDirectory() as directory:
