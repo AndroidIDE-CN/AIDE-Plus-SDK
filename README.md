@@ -51,7 +51,7 @@ AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as
 
 ## Discovery, nearest source and manual backfill
 
-`batch.yml` reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0` only when manually dispatched. It supplements platform-tools with the last stable release in each major version found in Google's release history. Each run dispatches up to six missing items, ordered newest first, with five concurrent builds. There is no schedule or automatic continuation; dispatch the workflow again to process more of the backlog.
+`batch.yml` reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0` only when manually dispatched. It supplements platform-tools with the last stable release in each major version found in Google's release history. The default limit is six missing items (`limit` accepts 1–64), ordered newest first, with five concurrent builds. There is no schedule or automatic continuation; dispatch the workflow again to process more of the backlog.
 
 Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry, with the fallback explained in index source text and release notes. The App installs that companion separately into `android-sdk/platform-tools`.
 

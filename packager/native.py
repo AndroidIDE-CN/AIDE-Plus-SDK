@@ -64,6 +64,8 @@ def fetch(url, dest, ref, sparse=()):
 
 def optional_project_reason(path, kind, api, major):
     """Return why a project from the modern CMake port is outside this build."""
+    if path == 'src/avb' and api < 26:
+        return f'fastboot predates Android Verified Boot headers at API {api}'
     if kind == 'build-tools' and path in ('src/openscreen', 'src/mdnsresponder', 'src/libusb'):
         return 'platform-tools-only project omitted from a build-tools build'
     if path in ('src/openscreen', 'src/abseil-cpp'):
@@ -71,11 +73,22 @@ def optional_project_reason(path, kind, api, major):
             return f'not used by the {kind} CMake targets at API {api}'
     if path == 'src/fmtlib' and api < 31:
         return f'not used by the selected legacy source targets at API {api}'
+    if path == 'src/incremental_delivery' and api < 30:
+        return f'not used by the selected legacy source targets at API {api}'
     if kind == 'platform-tools' and path == 'src/zstd' and api < 30:
         return f'not present in platform-tools targets at API {api}'
     if kind == 'platform-tools' and path in ('src/brotli', 'src/googletest') and api < 26:
         return f'not present in platform-tools targets at API {api}'
     return None
+
+
+def selected_source_projects(records, kind):
+    """Keep only projects needed by this package kind."""
+    if kind == 'build-tools':
+        # fastboot's boot image inspection uses these AVB format constants.
+        # Build-tools has no fastboot target, so it does not need the project.
+        return [record for record in records if record['path'] != 'src/avb']
+    return list(records)
 
 
 def sources(work, port, kind, tag, pin, api):
@@ -118,10 +131,7 @@ def sources(work, port, kind, tag, pin, api):
                               'omittedProject': path.removeprefix('src/')}
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
         return path, {'url': url, 'commit': sha, 'tag': selected}
-    records = json.loads(manifest.read_text())
-    # fastboot needs mkbootimg's bootimg headers even though the port's `others`
-    # build target is omitted. Before Android 10 it lived under system/core.
-    records = [record for record in records if record['path'] != 'src/avb']
+    records = selected_source_projects(json.loads(manifest.read_text()), kind)
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
@@ -205,6 +215,8 @@ def compat(src):
         edit(f'adb/{library}/include/adb/pairing/{library}.h', '__INTRODUCED_IN(30)', '')
     edit('libbase/include/android-base/unique_fd.h', '#if defined(__BIONIC__)\n',
          '#if defined(__BIONIC__) && __ANDROID_API__ >= 29\n')
+    adapt_cmsg_page_size(src)
+    adapt_log_read_unused(src)
     edit('core/libcutils/native_handle.cpp', '#if !defined(__BIONIC__)\n',
          '#if !defined(__BIONIC__) || __ANDROID_API__ < 29\n')
     edit('libziparchive/zip_archive.cc', '#if defined(__BIONIC__)\n',
@@ -356,6 +368,8 @@ def adapt_dependency_layout(port, include_compression=True):
             require(replacement is not None, f'no CMake entry point in selected source {project}')
             text = text.replace(f'add_subdirectory(src/{project} EXCLUDE_FROM_ALL)',
                                 f'add_subdirectory(src/{replacement} EXCLUDE_FROM_ALL)')
+    if not (src / 'zstd/build/cmake/CMakeLists.txt').is_file():
+        text = text.replace('add_subdirectory(src/zstd/build/cmake EXCLUDE_FROM_ALL)\n', '')
     # AOSP's older zopfli tree only supplies Android.bp/Android.mk. The library
     # consists of the C units in src/zopfli except the command-line frontend.
     if not (src / 'zopfli/CMakeLists.txt').is_file():
@@ -385,9 +399,11 @@ def omit_optional_project(port, project):
                             if f'add_subdirectory(src/{project} ' not in line))
     lib_cmake = port / 'lib/CMakeLists.txt'
     include_name = {'openscreen': 'libopenscreen.cmake', 'mdnsresponder': 'libmdnssd.cmake',
-                    'libusb': 'libusb.cmake'}.get(project)
+                    'libusb': 'libusb.cmake', 'incremental_delivery': 'libincfs.cmake'}.get(project)
     targets = {'openscreen': {'libopenscreen'}, 'mdnsresponder': {'libmdnssd'},
-                'libusb': {'libusb'}, 'fmtlib': {'fmt::fmt'}, 'brotli': {
+                'libusb': {'libusb'}, 'fmtlib': {'fmt::fmt'},
+                'abseil-cpp': {'absl::base', 'absl::strings'},
+                'incremental_delivery': {'libincfs'}, 'brotli': {
                     'brotlicommon', 'brotlidec', 'brotlienc', 'brotlicommon-static',
                     'brotlidec-static', 'brotlienc-static'}, 'googletest': {'gtest', 'gmock'}}
     target_names = targets.get(project, set())
@@ -395,11 +411,158 @@ def omit_optional_project(port, project):
         lib_cmake.write_text(''.join(line for line in lib_cmake.read_text().splitlines(True)
                                      if not include_name or f'include({include_name})' not in line))
     if target_names:
-        for cmake in port.rglob('*.cmake'):
-            cmake.write_text(''.join(line for line in cmake.read_text().splitlines(True)
-                                     if line.strip() not in target_names and
-                                     not (project == 'brotli' and line.strip() == '${SRC}/brotli/c/include') and
-                                     not (project == 'fmtlib' and line.strip() == '${SRC}/fmtlib/include')))
+        definitions = [cmake for directory in ('lib', 'build-tools', 'platform-tools')
+                       for cmake in (port / directory).glob('*.cmake')]
+        for cmake in definitions:
+            text = ''.join(line for line in cmake.read_text().splitlines(True)
+                           if line.strip() not in target_names and
+                           not (project == 'brotli' and line.strip() == '${SRC}/brotli/c/include') and
+                           not (project == 'fmtlib' and line.strip() == '${SRC}/fmtlib/include') and
+                           not (project == 'incremental_delivery' and
+                                line.strip().startswith('${SRC}/incremental_delivery/')))
+            for target in target_names:
+                text = re.sub(rf'(?<![A-Za-z0-9_:.+-]){re.escape(target)}(?=[ \t)]|$)', '', text)
+            text = re.sub(r'(?m)^target_link_libraries\([^\s]+\s+(?:PUBLIC|PRIVATE|INTERFACE)\s*\)\s*$', '', text)
+            cmake.write_text(text)
+
+
+def omit_cmake_target(port, target):
+    """Remove a CMake library and references to it from the selected port."""
+    port = Path(port)
+    definitions = [cmake for directory in ('lib', 'build-tools', 'platform-tools')
+                   for cmake in (port / directory).glob('*.cmake')]
+    for cmake in definitions:
+        lines = cmake.read_text(encoding='utf-8').splitlines(True)
+        kept = []
+        removing_call = False
+        for line in lines:
+            if not removing_call and re.match(
+                    rf'^[ \t]*(?:add_library|target_[a-z_]+)\({re.escape(target)}(?:[ \t)]|$)', line):
+                removing_call = not re.search(r'\)[ \t]*(?:#.*)?$', line)
+                continue
+            if removing_call:
+                if re.match(r'^[ \t]*\)[ \t]*(?:#.*)?$', line):
+                    removing_call = False
+                continue
+            if line.strip() != target:
+                kept.append(line)
+        cmake.write_text(''.join(kept), encoding='utf-8', newline='\n')
+
+
+def adapt_legacy_adb(port):
+    """Make the modern ADB port match the Android 10 host library layout."""
+    port = Path(port)
+    for target in ('libadb_crypto', 'libadb_tls_connection', 'libadb_pairing_connection',
+                   'libadb_pairing_auth', 'libadb_sysdeps'):
+        omit_cmake_target(port, target)
+    # Android 10's libcrypto_utils implementation is C, not C++.
+    source = '${SRC}/core/libcrypto_utils/android_pubkey.cpp'
+    replacement = '${SRC}/core/libcrypto_utils/android_pubkey.c'
+    for cmake in (port / 'platform-tools').glob('*.cmake'):
+        text = cmake.read_text()
+        if source in text:
+            cmake.write_text(text.replace(source, replacement))
+    # Android 10 fastboot passes unique_fd to the int-based ZIP/POSIX APIs.
+    # Its Android.bp does not opt out of that implicit conversion.
+    fastboot = port / 'platform-tools/fastboot.cmake'
+    if fastboot.is_file():
+        text = fastboot.read_text()
+        fastboot.write_text(text.replace('    -DANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION\n', ''))
+    adb = port / 'platform-tools/adb.cmake'
+    if adb.is_file():
+        text = adb.read_text()
+        for target in ('libadb', 'libfastdeploy', 'adb'):
+            include = f'target_include_directories({target} PRIVATE ${{SRC}}/core/libutils/include)\n'
+            if include not in text:
+                text += include
+        for relative in ('transport_local.cpp', 'transport_usb.cpp', 'client/usb_dispatch.cpp'):
+            unit = '${SRC}/adb/' + relative
+            if (port / 'src/adb' / relative).is_file() and unit not in text:
+                text += f'target_sources(libadb PRIVATE {unit})\n'
+        definition = 'target_compile_definitions(libfastdeploy PRIVATE ADB_HOST=1)\n'
+        if definition not in text:
+            text += definition
+        adb.write_text(text, encoding='utf-8', newline='\n')
+    # These legacy ZIP record types rely on C++17 aggregate initialization.
+    zip_cmake = port / 'lib/libziparchive.cmake'
+    if zip_cmake.is_file():
+        text = zip_cmake.read_text()
+        rule = '\nset_target_properties(libziparchive PROPERTIES CXX_STANDARD 17)\n'
+        if rule not in text:
+            zip_cmake.write_text(text + rule)
+
+
+def adapt_legacy_boringssl(port, src):
+    """Demote warnings promoted by modern Clang in Android 10 BoringSSL."""
+    port, src = Path(port), Path(src)
+    boring = src / 'boringssl'
+    if not (boring / 'CMakeLists.txt').exists():
+        boring /= 'src'
+    rules = (
+        (boring / 'CMakeLists.txt',
+         '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
+         'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
+         '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n'),
+        (port / 'CMakeLists.txt',
+         '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
+         'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
+         'endif()\nendforeach()\n'),
+    )
+    for path, rule in rules:
+        text = path.read_text()
+        if 'foreach(t crypto ssl fipsmodule)' not in text:
+            path.write_text(text + rule)
+
+
+def adapt_libbase_log_symbols(port):
+    """Build the AOSP libbase adapter expected by the selected logging.cpp."""
+    port = Path(port)
+    source = port / 'src/libbase/liblog_symbols.cpp'
+    cmake = port / 'lib/libbase.cmake'
+    if source.is_file() and cmake.is_file():
+        text = cmake.read_text(encoding='utf-8')
+        unit = '${SRC}/libbase/liblog_symbols.cpp'
+        if unit not in text:
+            anchor = '    ${SRC}/libbase/logging.cpp\n'
+            require(anchor in text, 'libbase CMake has no logging.cpp insertion point')
+            cmake.write_text(text.replace(anchor, anchor + '    ' + unit + '\n', 1),
+                             encoding='utf-8', newline='\n')
+
+
+def adapt_libusb_poll_posix(port):
+    """Build libusb's POSIX pipe helper required by the Linux backends."""
+    port = Path(port)
+    source = port / 'src/libusb/libusb/os/poll_posix.c'
+    cmake = port / 'lib/libusb.cmake'
+    if source.is_file() and cmake.is_file():
+        text = cmake.read_text(encoding='utf-8')
+        unit = '${SRC}/libusb/libusb/os/poll_posix.c'
+        if unit not in text:
+            anchor = '    ${SRC}/libusb/libusb/os/linux_usbfs.c\n'
+            require(anchor in text, 'libusb CMake has no Linux USB source insertion point')
+            cmake.write_text(text.replace(anchor, anchor + '    ' + unit + '\n', 1),
+                             encoding='utf-8', newline='\n')
+
+
+def adapt_cmsg_page_size(src):
+    """Use runtime page size where old Bionic headers lack PAGE_SIZE."""
+    src = Path(src)
+    for relative in ('libbase/cmsg.cpp', 'logging/liblog/properties.cpp'):
+        path = src / relative
+        if path.is_file():
+            text = path.read_text()
+            text = text.replace('#include <sys/user.h>', '#include <unistd.h>')
+            text = text.replace('PAGE_SIZE', 'getpagesize()')
+            path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def adapt_log_read_unused(src):
+    """Keep Bionic's __unused attribute visible while parsing fortified fcntl."""
+    path = Path(src) / 'core/include/log/log_read.h'
+    if path.is_file():
+        text = path.read_text()
+        text = text.replace('#undef __unused\n', '')
+        path.write_text(text, encoding='utf-8', newline='\n')
 
 
 def link_protobuf_abseil(src):
@@ -482,6 +645,13 @@ def adapt_port(port, kind, version, omitted_projects=()):
             if line in root_cmake:
                 replace('CMakeLists.txt', line, '')
         prune_build_tools_optional_libraries(port)
+    if kind == 'platform-tools' and major < 30:
+        # The Android 10 host adb target predates pairing/TLS split libraries
+        # added to the modern CMake port. Its source implementation lives in
+        # core/adb and core/libcrypto_utils instead.
+        adapt_legacy_adb(port)
+    adapt_libbase_log_symbols(port)
+    adapt_libusb_poll_posix(port)
     if not (src / 'zstd').exists():
         for target in ('platform-tools/adb.cmake', 'platform-tools/fastboot.cmake',
                        'platform-tools/f2fs-tools.cmake', 'platform-tools/e2fsprogs.cmake'):
@@ -503,17 +673,7 @@ def adapt_port(port, kind, version, omitted_projects=()):
             out.write('\nset_target_properties(libartbase libdexfile libartpalette dexdump '
                       'PROPERTIES CXX_STANDARD 17)\n')
     if major <= 32:
-        boring = src / 'boringssl'
-        if not (boring / 'CMakeLists.txt').exists():
-            boring /= 'src'
-        with (boring / 'CMakeLists.txt').open('a') as out:
-            out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
-                      'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
-                      '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n')
-        with (port / 'CMakeLists.txt').open('a') as out:
-            out.write('\nforeach(t crypto ssl)\nif(TARGET ${t})\n'
-                      'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
-                      'endif()\nendforeach()\n')
+        adapt_legacy_boringssl(port, src)
     if not (src / 'boringssl/CMakeLists.txt').exists():
         replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
     if not (src / 'protobuf/CMakeLists.txt').exists():

@@ -16,14 +16,28 @@ from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
 from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout,
-                             adapt_host_protobuf, link_protobuf_abseil, omit_optional_project,
+                             adapt_cmsg_page_size, adapt_legacy_adb, adapt_legacy_boringssl,
+                             adapt_libbase_log_symbols,
+                             adapt_libusb_poll_posix,
+                             adapt_log_read_unused,
+                             adapt_host_protobuf, link_protobuf_abseil, omit_cmake_target,
+                             omit_optional_project,
                              optional_project_reason,
                              patch_abseil_for_googletest,
-                             prune_build_tools_optional_libraries, prune_missing_port_sources)
+                             prune_build_tools_optional_libraries, prune_missing_port_sources,
+                             selected_source_projects)
 from packager.upstream import get_official_package
 
 
 class PackagerTest(unittest.TestCase):
+    def test_avb_source_is_selected_only_for_platform_tools(self):
+        records = [{'path': 'src/avb', 'url': 'https://android.googlesource.com/platform/external/avb'},
+                   {'path': 'src/core', 'url': 'https://android.googlesource.com/platform/system/core'}]
+        self.assertEqual([record['path'] for record in selected_source_projects(records, 'platform-tools')],
+                         ['src/avb', 'src/core'])
+        self.assertEqual([record['path'] for record in selected_source_projects(records, 'build-tools')],
+                         ['src/core'])
+
     def test_batch(self):
         official = {('build-tools', '', v): {} for v in ['20.0.0', '21.0.0', '35.0.1', '99.0.0']}
         matrix, skipped = plan(official, {'build-tools-35.0.1'}, {}, 3, ['28.0.0', '28.0.2'])
@@ -162,6 +176,27 @@ class PackagerTest(unittest.TestCase):
                                                   'add_subdirectory(src/lz4/build/cmake EXCLUDE_FROM_ALL)\n')
             adapt_dependency_layout(legacy, include_compression=False)
 
+    def test_dependency_layout_skips_missing_zstd_cmake_entry_point(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            pcre_cmake = port / 'src/pcre/dist2/CMakeLists.txt'
+            pcre_cmake.parent.mkdir(parents=True)
+            pcre_cmake.touch()
+            zopfli = port / 'src/zopfli/src/zopfli'
+            zopfli.mkdir(parents=True)
+            (zopfli / 'zopfli_lib.c').touch()
+            root = port / 'CMakeLists.txt'
+            root.write_text('add_subdirectory(src/zstd/build/cmake EXCLUDE_FROM_ALL)\n')
+            adapt_dependency_layout(port, include_compression=False)
+            self.assertNotIn('src/zstd/build/cmake', root.read_text())
+
+            zstd_cmake = port / 'src/zstd/build/cmake/CMakeLists.txt'
+            zstd_cmake.parent.mkdir(parents=True)
+            zstd_cmake.touch()
+            root.write_text('add_subdirectory(src/zstd/build/cmake EXCLUDE_FROM_ALL)\n')
+            adapt_dependency_layout(port, include_compression=False)
+            self.assertIn('add_subdirectory(src/zstd/build/cmake EXCLUDE_FROM_ALL)', root.read_text())
+
     def test_build_tools_drop_only_unavailable_compression_libraries(self):
         with tempfile.TemporaryDirectory() as directory:
             port = Path(directory)
@@ -181,6 +216,9 @@ class PackagerTest(unittest.TestCase):
                 self.assertIn('libincfs', text)
 
     def test_optional_source_dependencies_follow_sdk_api(self):
+        self.assertEqual(optional_project_reason('src/avb', 'platform-tools', 25, 0),
+                         'fastboot predates Android Verified Boot headers at API 25')
+        self.assertIsNone(optional_project_reason('src/avb', 'platform-tools', 29, 0))
         self.assertIsNotNone(optional_project_reason('src/openscreen', 'platform-tools', 30, 0))
         self.assertIsNone(optional_project_reason('src/openscreen', 'platform-tools', 31, 0))
         self.assertIsNotNone(optional_project_reason('src/abseil-cpp', 'build-tools', 35, 35))
@@ -190,6 +228,8 @@ class PackagerTest(unittest.TestCase):
         self.assertIsNotNone(optional_project_reason('src/zstd', 'platform-tools', 29, 0))
         self.assertIsNone(optional_project_reason('src/zstd', 'platform-tools', 30, 0))
         self.assertIsNotNone(optional_project_reason('src/brotli', 'platform-tools', 25, 0))
+        self.assertIsNotNone(optional_project_reason('src/incremental_delivery', 'platform-tools', 29, 0))
+        self.assertIsNone(optional_project_reason('src/incremental_delivery', 'platform-tools', 30, 0))
 
     def test_missing_optional_project_is_removed_from_cmake_targets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -204,6 +244,173 @@ class PackagerTest(unittest.TestCase):
             self.assertNotIn('openscreen', (port / 'CMakeLists.txt').read_text())
             self.assertNotIn('libopenscreen.cmake', (port / 'lib/CMakeLists.txt').read_text())
             self.assertNotIn('libopenscreen', (port / 'platform-tools/adb.cmake').read_text())
+
+    def test_unneeded_legacy_incfs_is_removed_from_cmake(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            (port / 'lib').mkdir()
+            (port / 'platform-tools').mkdir()
+            (port / 'CMakeLists.txt').write_text(
+                'add_subdirectory(src/incremental_delivery EXCLUDE_FROM_ALL)\n')
+            (port / 'lib/CMakeLists.txt').write_text('include(libincfs.cmake)\n')
+            (port / 'lib/libandroidfw.cmake').write_text(
+                'target_include_directories(libandroidfw PRIVATE\n'
+                '    ${SRC}/incremental_delivery/incfs/util/include\n)\n'
+                'target_link_libraries(libandroidfw PUBLIC libincfs)\n')
+            (port / 'platform-tools/adb.cmake').write_text(
+                'target_link_libraries(adb\n    libincfs\n    libbase\n)\n')
+            omit_optional_project(port, 'incremental_delivery')
+            self.assertNotIn('incremental_delivery', (port / 'CMakeLists.txt').read_text())
+            self.assertNotIn('libincfs.cmake', (port / 'lib/CMakeLists.txt').read_text())
+            self.assertNotIn('libincfs', (port / 'lib/libandroidfw.cmake').read_text())
+            self.assertNotIn('libincfs', (port / 'platform-tools/adb.cmake').read_text())
+
+    def test_missing_optional_libraries_drop_inline_and_abseil_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            (port / 'lib').mkdir()
+            (port / 'CMakeLists.txt').write_text('')
+            (port / 'lib/CMakeLists.txt').write_text('')
+            cmake = port / 'lib/libandroidfw.cmake'
+            cmake.write_text('target_link_libraries(libandroidfw PUBLIC fmt::fmt)\n'
+                             'target_link_libraries(adb\n    absl::base\n'
+                             '    absl::strings\n    libbase\n)\n')
+            omit_optional_project(port, 'fmtlib')
+            omit_optional_project(port, 'abseil-cpp')
+            self.assertNotIn('fmt::fmt', cmake.read_text())
+            self.assertNotIn('absl::', cmake.read_text())
+            self.assertIn('    libbase\n', cmake.read_text())
+
+    def test_obsolete_platform_tools_targets_are_removed_from_cmake(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            cmake = port / 'platform-tools/adb.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_library(libadb_pairing_connection STATIC\n'
+                             '    ${SRC}/adb/pairing_connection/pairing_connection.cpp\n'
+                             '    )\n'
+                             'target_include_directories(libadb_pairing_connection PRIVATE\n'
+                             '    ${SRC}/adb\n'
+                             '    )\n'
+                             'target_link_libraries(adb\n'
+                             '    libadb_pairing_connection\n'
+                             '    libadb\n'
+                             ')\n')
+            omit_cmake_target(port, 'libadb_pairing_connection')
+            text = cmake.read_text()
+            self.assertNotIn('add_library(libadb_pairing_connection', text)
+            self.assertNotIn('target_include_directories(libadb_pairing_connection', text)
+            self.assertNotIn('    libadb_pairing_connection\n', text)
+            self.assertIn('    libadb\n', text)
+
+    def test_legacy_adb_uses_android_10_crypto_utils_and_drops_new_libraries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            cmake = port / 'platform-tools/adb.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_library(libadb_pairing_connection STATIC\n'
+                             '    ${SRC}/adb/pairing_connection/pairing_connection.cpp\n'
+                             '    )\n'
+                             'target_link_libraries(adb\n'
+                             '    libadb_pairing_connection\n'
+                             '    libcrypto\n'
+                             ')\n'
+                             'add_library(libcrypto STATIC\n'
+                             '    ${SRC}/core/libcrypto_utils/android_pubkey.cpp\n'
+                             ')\n')
+            fastboot = port / 'platform-tools/fastboot.cmake'
+            fastboot.write_text('target_compile_definitions(fastboot PRIVATE\n'
+                                '    -DANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION\n'
+                                '    -D_GNU_SOURCE\n)\n')
+            (port / 'src/adb/client').mkdir(parents=True)
+            (port / 'src/adb/transport_local.cpp').write_text('// selected AOSP source\n')
+            (port / 'src/adb/transport_usb.cpp').write_text('// selected AOSP source\n')
+            (port / 'src/adb/client/usb_dispatch.cpp').write_text('// selected AOSP source\n')
+            adapt_legacy_adb(port)
+            text = cmake.read_text()
+            self.assertNotIn('libadb_pairing_connection', text)
+            self.assertIn('${SRC}/core/libcrypto_utils/android_pubkey.c', text)
+            self.assertNotIn('android_pubkey.cpp', text)
+            self.assertIn('libcrypto', text)
+            self.assertNotIn('ANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION', fastboot.read_text())
+            self.assertIn('-D_GNU_SOURCE', fastboot.read_text())
+            for target in ('libadb', 'libfastdeploy', 'adb'):
+                self.assertIn(f'target_include_directories({target} PRIVATE ${{SRC}}/core/libutils/include)',
+                              cmake.read_text())
+            for relative in ('transport_local.cpp', 'transport_usb.cpp', 'client/usb_dispatch.cpp'):
+                self.assertIn(f'target_sources(libadb PRIVATE ${{SRC}}/adb/{relative})', cmake.read_text())
+            self.assertIn('target_compile_definitions(libfastdeploy PRIVATE ADB_HOST=1)', cmake.read_text())
+
+    def test_libbase_build_includes_selected_log_adapter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            source = port / 'src/libbase/liblog_symbols.cpp'
+            source.parent.mkdir(parents=True)
+            source.write_text('// selected AOSP implementation\n')
+            cmake = port / 'lib/libbase.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('    ${SRC}/libbase/logging.cpp\n')
+            adapt_libbase_log_symbols(port)
+            self.assertEqual(cmake.read_text(),
+                             '    ${SRC}/libbase/logging.cpp\n'
+                             '    ${SRC}/libbase/liblog_symbols.cpp\n')
+
+    def test_libusb_build_includes_posix_pipe_helper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            source = port / 'src/libusb/libusb/os/poll_posix.c'
+            source.parent.mkdir(parents=True)
+            source.write_text('int usbi_pipe(int pipefd[2]);\n')
+            cmake = port / 'lib/libusb.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('    ${SRC}/libusb/libusb/os/linux_usbfs.c\n')
+            adapt_libusb_poll_posix(port)
+            self.assertEqual(cmake.read_text(),
+                             '    ${SRC}/libusb/libusb/os/linux_usbfs.c\n'
+                             '    ${SRC}/libusb/libusb/os/poll_posix.c\n')
+
+    def test_legacy_boringssl_warning_rules_include_fipsmodule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            src = port / 'src'
+            (src / 'boringssl/src').mkdir(parents=True)
+            (src / 'boringssl/src/CMakeLists.txt').write_text('add_subdirectory(crypto)\n')
+            (port / 'CMakeLists.txt').write_text('add_subdirectory(src/boringssl/src EXCLUDE_FROM_ALL)\n')
+            adapt_legacy_boringssl(port, src)
+            for path in (src / 'boringssl/src/CMakeLists.txt', port / 'CMakeLists.txt'):
+                text = path.read_text()
+                self.assertIn('foreach(t crypto ssl fipsmodule)', text)
+                self.assertIn('-Wno-error=array-parameter', text)
+
+    def test_cmsg_uses_runtime_page_size_for_old_bionic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            path = src / 'libbase/cmsg.cpp'
+            path.parent.mkdir(parents=True)
+            path.write_text('#include <sys/user.h>\nif (size >= PAGE_SIZE) {}\n')
+            properties = src / 'logging/liblog/properties.cpp'
+            properties.parent.mkdir(parents=True)
+            properties.write_text('#include <sys/user.h>\nif (size >= PAGE_SIZE) {}\n')
+            adapt_cmsg_page_size(src)
+            text = path.read_text()
+            self.assertIn('#include <unistd.h>', text)
+            self.assertIn('size >= getpagesize()', text)
+            self.assertNotIn('PAGE_SIZE', text)
+            self.assertIn('size >= getpagesize()', properties.read_text())
+
+    def test_log_read_keeps_unused_attribute_visible_to_bionic_fortify(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            path = src / 'core/include/log/log_read.h'
+            path.parent.mkdir(parents=True)
+            path.write_text('#include <sys/types.h>\n#ifdef __unused\n'
+                            '#define __unused_defined __unused\n#undef __unused\n#endif\n'
+                            '#include <fcntl.h>\n#ifdef __unused_defined\n'
+                            '#define __unused __attribute__((__unused__))\n#endif\n')
+            adapt_log_read_unused(src)
+            text = path.read_text()
+            self.assertNotIn('#undef __unused', text)
+            self.assertIn('#include <fcntl.h>', text)
 
     def test_protobuf_does_not_link_a_missing_abseil_tree(self):
         with tempfile.TemporaryDirectory() as directory:

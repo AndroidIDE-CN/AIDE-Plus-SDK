@@ -1,4 +1,4 @@
-"""Daily stable catalog minus published, deferred and exhausted packages."""
+"""Manually requested stable catalog minus published, deferred and exhausted packages."""
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
