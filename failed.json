@@ -139,6 +139,55 @@
     "reason": "build: clang: error: no such file or directory: '('",
     "manual": false
   },
+  "build-tools-28.0.3": {
+    "attempts": 1,
+    "date": "2026-12-15T10:47:12.488945+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r47",
+    "manual": false
+  },
+  "build-tools-29.0.0": {
+    "attempts": 1,
+    "date": "2026-12-15T10:46:40.997730+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
+    "manual": false
+  },
+  "build-tools-29.0.1": {
+    "attempts": 1,
+    "date": "2026-12-15T10:46:33.575908+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
+    "manual": false
+  },
+  "build-tools-29.0.2": {
+    "attempts": 1,
+    "date": "2026-12-15T10:44:48.690469+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r47",
+    "manual": false
+  },
+  "build-tools-29.0.3": {
+    "attempts": 1,
+    "date": "2026-12-15T10:45:06.022267+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-10.0.0_r45",
+    "manual": false
+  },
+  "build-tools-30.0.0": {
+    "attempts": 1,
+    "date": "2026-12-15T10:43:59.338527+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r25",
+    "manual": false
+  },
+  "build-tools-30.0.1": {
+    "attempts": 1,
+    "date": "2026-12-15T10:43:02.081760+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/android-11.0.0_r25",
+    "manual": false
+  },
   "build-tools-30.0.2": {
     "attempts": 1,
     "date": "2026-12-15T10:42:14.799743+00:00",
@@ -189,10 +238,24 @@
     "manual": false
   },
   "build-tools-33.0.3": {
+    "attempts": 2,
+    "date": "2026-12-15T10:45:33.106773+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49521498677/attempts/1",
+    "reason": "build: CMake Error at /usr/local/share/cmake-3.31/Modules/FindBISON.cmake:243 (message):",
+    "manual": false
+  },
+  "platform-tools-28.0.2": {
     "attempts": 1,
-    "date": "2026-12-15T10:35:16.486871+00:00",
+    "date": "2026-12-15T10:47:05.461908+00:00",
     "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "reason": "build: ValueError: no stable AOSP template in the same major as 28.0.2",
+    "manual": false
+  },
+  "platform-tools-29.0.6": {
+    "attempts": 1,
+    "date": "2026-12-15T10:44:06.190723+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: fatal: couldn't find remote ref refs/tags/platform-tools-29.0.6",
     "manual": false
   },
   "platform-tools-30.0.5": {
@@ -217,10 +280,10 @@
     "manual": false
   },
   "platform-tools-33.0.3": {
-    "attempts": 1,
-    "date": "2026-12-15T10:35:47.178937+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
-    "reason": "build: CMake Error at lib/libselinux.cmake:17 (add_library):",
+    "attempts": 2,
+    "date": "2026-12-15T10:47:47.857230+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49521505072/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-platform-tools-33.0.3/native/port/src/adb/adb_mdns.h:53:14: error: no template named 'function' in namespace 'std'",
     "manual": false
   }
 }
