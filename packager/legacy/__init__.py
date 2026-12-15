@@ -1,0 +1,67 @@
+from pathlib import Path
+import re
+import concurrent.futures
+import subprocess
+
+from .. import API
+
+
+def prepare(src, major):
+    def change(rel, before, after):
+        path = src / rel
+        if path.is_file():
+            text = path.read_text(encoding='utf-8')
+            if before in text:
+                path.write_text(text.replace(before, after), encoding='utf-8', newline='\n')
+    change('core/libziparchive/zip_archive.cc', '#include <JNIHelp.h>', '#include <unistd.h>')
+    change('dalvik/libdex/SysUtil.cpp', '#include <JNIHelp.h>', '#include <unistd.h>')
+    change('base/tools/aapt/ResourceIdCache.cpp', '= hash(hashedName)', '= ::hash(hashedName)')
+    if major <= 22:
+        # In pre-C++11 libutils char16_t was a typedef for uint16_t. Keep
+        # the private UTF-16 interfaces consistent with NDK libc++.
+        for folder in ['base/include/androidfw', 'base/libs/androidfw', 'base/tools/aapt', 'base/tools/split-select']:
+            for p in (src / folder).glob('*'):
+                if p.suffix in ('.h', '.cpp'):
+                    text = p.read_text(encoding='utf-8')
+                    text = re.sub(r'\buint16_t(\s*\*)', r'char16_t\1', text)
+                    p.write_text(text, encoding='utf-8', newline='\n')
+        change('base/libs/androidfw/ResourceTypes.cpp', 'char16_t* outEntryId', 'uint16_t* outEntryId')
+
+
+def legacy_sources(src, tag, major, fetch):
+    projects = {
+        'base': ('frameworks/base', ['tools/aapt', 'tools/aidl', 'tools/split-select', 'tools/aapt2',
+                                     'libs/androidfw', 'include/androidfw']),
+        'core': ('system/core', ['include', 'libutils', 'libcutils', 'liblog', 'libziparchive', 'base']),
+        'build': ('build', ['tools/zipalign']), 'development': ('development', ['sdk']),
+        'native': ('frameworks/native', ['include', 'libs/utils']),
+        'dalvik': ('dalvik', ['dexdump', 'libdex', 'vm']),
+    }
+    for name in ('libpng', 'expat', 'zopfli', 'safe-iop'):
+        projects[name] = ('external/' + name, [])
+    if major >= 23:
+        projects['aidl'] = ('system/tools/aidl', [])
+    if major >= 26:
+        projects['protobuf'] = ('external/protobuf', [])
+        projects['art'] = ('art', ['libartbase', 'libdexfile', 'dexdump', 'runtime'])
+    def project(item):
+        name, (path, sparse) = item
+        url = 'https://android.googlesource.com/platform/' + path
+        sha = fetch(url, src / name, 'refs/tags/' + tag, sparse)
+        return 'src/' + name, {'url': url, 'commit': sha, 'tag': tag}
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        return dict(pool.map(project, projects.items()))
+
+
+def build_legacy(work, lock, ndk, jobs):
+    src = work / 'port/src'
+    prepare(src, lock['api'])
+    build = work / 'target'
+    flags = f'-ffile-prefix-map={work}=.'
+    subprocess.run(['cmake', '-G', 'Ninja', '-S', Path(__file__).parent, '-B', build,
+                    '-DCMAKE_BUILD_TYPE=MinSizeRel', f'-DSRC={src}', f"-DSDK_VERSION={lock['version']}",
+                    f"-DSDK_API={lock['api']}", '-DSDK_TOOLS=' + ';'.join(lock['native']),
+                    f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake',
+                    '-DANDROID_ABI=arm64-v8a', f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static',
+                    f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}'], check=True)
+    subprocess.run(['cmake', '--build', build, '-j', jobs, '--target', *lock['native']], check=True)

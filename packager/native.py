@@ -247,7 +247,8 @@ def adapt_port(port, kind, version):
                     '    ${SRC}/adb/client/usb_linux_netlink.cpp\n')
         replace('platform-tools/adb.cmake', '${SRC}/protobuf/src',
                 '${SRC}/protobuf/src\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
-        replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
+        if (src / 'base/tools/aapt2/link/FlagNotEnabledResourceRemover.cpp').is_file():
+            replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
         replace('build-tools/dexdump.cmake', 'malloc_arena_pool.cc', 'calloc_arena_pool.cc')
         omit('build-tools/dexdump.cmake', '/compact_dex_file.cc', '/compact_offset_table.cc',
              '/dex_file_layout.cc')
@@ -276,6 +277,11 @@ def adapt_port(port, kind, version):
 
     return "mdns daemon version [adb discovery 0.0.0]";''',
                 '    return "mdns daemon version [Openscreen discovery 0.0.0]";')
+    group = src / 'core/libprocessgroup'
+    if major <= 35 and (group / 'cgrouprc/a_cgroup_controller.cpp').is_file():
+        replace('lib/libprocessgroup.cmake', '/cgrouprc/cgroup_controller.cpp', '/cgrouprc/a_cgroup_controller.cpp')
+        replace('lib/libprocessgroup.cmake', '/cgrouprc/cgroup_file.cpp',
+                '/cgrouprc/a_cgroup_file.cpp\n    ${SRC}/core/libprocessgroup/util/util.cpp')
     if major <= 34:
         omit('lib/libbase.cmake', '/result.cpp')
         replace('lib/libutils.cmake', '/libutils/binder/', '/libutils/')
@@ -382,15 +388,35 @@ if __name__ == '__main__':
         lock['native'], lock['excluded'] = _audit_official_native_inventory(archive, version)
     else:
         require(version in platform_versions(repository_packages()), 'unknown stable platform-tools')
-    mapping = nearest(version, candidates(work / 'templates', kind, major))
+    choices = list(candidates(work / 'templates', kind, major))
+    if kind == 'platform-tools' and major >= 31:
+        # New Android maintenance releases sometimes drop entire dependencies.
+        # Only a tag that covers both discovery backends is usable by this port.
+        for project in ('mdnsresponder', 'openscreen'):
+            url = 'https://android.googlesource.com/platform/external/' + project
+            refs = git(work, 'ls-remote', '--tags', '--refs', url)
+            available = {line.split('refs/tags/')[-1] for line in refs.splitlines()}
+            choices = [c for c in choices if c['tag'] in available]
+    mapping = nearest(version, choices)
     print('Selected AOSP:', mapping, flush=True)
     lock.update(mapping)
     pin = CONFIG['ports']['37' if major >= 36 else '35']
-    lock['port'] = pin
-    projects = sources(work, work / 'port', lock['tag'], pin)
+    legacy = kind == 'build-tools' and major <= 30
+    if legacy:
+        from .legacy import legacy_sources, build_legacy
+        lock['port'] = 'packager/legacy'
+        projects = legacy_sources(work / 'port/src', lock['tag'], major, fetch)
+    else:
+        lock['port'] = pin
+        projects = sources(work, work / 'port', lock['tag'], pin)
     lock['projects'] = projects
     template = work / 'port/src/development' / TEMPLATES[kind]
     require(projects['src/development']['commit'] == lock['development'] and
             revision(template.read_text(), mapping['api']) == lock['template'], 'AOSP source changed after selection')
     write_json(work / 'commits.json', lock)
-    configure(work, kind, version, Path(os.environ['ANDROID_NDK_HOME']), str(min(6, os.cpu_count() or 2)), lock['native'])
+    ndk = Path(os.environ['ANDROID_NDK_HOME'])
+    jobs = str(min(6, os.cpu_count() or 2))
+    if legacy:
+        build_legacy(work, lock, ndk, jobs)
+    else:
+        configure(work, kind, version, ndk, jobs, lock['native'])
