@@ -495,6 +495,12 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         path.write_text(path.read_text().replace('frameworks/base/tools/aapt2/', ''))
     absl = src / 'abseil-cpp/CMakeLists.txt'
     absl.write_text(absl.read_text().replace('/usr/src/googletest', '${CMAKE_SOURCE_DIR}/src/googletest'))
+    # Some Abseil releases check for gtest while configuring even when tests
+    # are disabled. The port never builds tests, so provide a minimal target
+    # from the checked-out GoogleTest source before adding Abseil.
+    gtest_cmake = src / 'googletest/CMakeLists.txt'
+    if gtest_cmake.is_file():
+        gtest_cmake.write_text(gtest_cmake.read_text() + '\nif(NOT TARGET gtest)\n  add_library(gtest INTERFACE)\nendif()\n')
     gtest = src / 'boringssl/src/third_party/googletest'
     if gtest.parent.exists() and not gtest.exists():
         gtest.symlink_to(src / ('googletest/googletest' if not (src / 'boringssl/CMakeLists.txt').exists() else 'googletest'))

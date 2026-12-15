@@ -46,10 +46,12 @@ def prepare(src, major):
             if 'gtest/gtest_prod.h' in text:
                 header.write_text(re.sub(r'^\s*FRIEND_TEST\([^;]+;', '',
                                   text.replace('#include <gtest/gtest_prod.h>', ''), flags=re.M))
-        for header in ('core/include/log/log.h', 'core/liblog/include/log/log.h'):
-            change(header, '__android_log_error_write(tag, subTag, -1, NULL, 0)',
-                   '__android_log_print(ANDROID_LOG_ERROR, "SDK", "%d: %s", tag, subTag)')
         change('core/libutils/Threads.cpp', '#if defined(__ANDROID__)', '#if defined(HAVE_ANDROID_OS)')
+    # Marshmallow maintenance tags also inline the platform-only event API.
+    # Preserve the message using the NDK's public log API on Android hosts.
+    for header in ('core/include/log/log.h', 'core/liblog/include/log/log.h'):
+        change(header, '__android_log_error_write(tag, subTag, -1, NULL, 0)',
+               '__android_log_print(ANDROID_LOG_ERROR, "SDK", "%d: %s", tag, subTag)')
     if major == 21:
         # In pre-C++11 libutils char16_t was a typedef for uint16_t. Keep
         # the private UTF-16 interfaces consistent with NDK libc++.
