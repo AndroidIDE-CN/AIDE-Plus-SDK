@@ -64,6 +64,13 @@ def fetch(url, dest, ref, sparse=()):
 def sources(work, port, tag, pin):
     fetch(PORT, port, pin)
     manifest = port / ('repository.json' if (port / 'repository.json').exists() else 'repos.json')
+    aliases = {
+        'src/libbase': ('src/core', 'base'),
+        'src/logging': ('src/core', 'liblog'),
+        'src/libziparchive': ('src/core', 'libziparchive'),
+        'src/unwinding': ('src/core', 'libbacktrace'),
+        'src/adb': ('src/core', 'adb'),
+    }
     def project(rec):
         path = rec['path']
         sparse = {'src/base': ['libs/androidfw', 'tools/aapt', 'tools/aapt2', 'tools/split-select', 'cmds/idmap2'],
@@ -80,6 +87,8 @@ def sources(work, port, tag, pin):
             available = {line.split('refs/tags/', 1)[1] for line in refs.splitlines()
                          if 'refs/tags/' in line}
             selected = nearest_project_tag(ref, available)
+            if selected not in available and path in aliases:
+                return path, {'url': url, 'tag': selected, 'commit': '', 'alias': aliases[path]}
         sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
         return path, {'url': url, 'commit': sha, 'tag': selected}
     records = json.loads(manifest.read_text())
@@ -90,6 +99,20 @@ def sources(work, port, tag, pin):
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         projects = dict(pool.map(project, records))
+    # Before Android split these repositories, their sources lived under
+    # system/core. Use that same selected AOSP commit and record the exact path.
+    for target, record in projects.items():
+        if not record.get('alias'):
+            continue
+        origin, subdir = record['alias']
+        source = port / origin / subdir
+        require(source.is_dir(), f'{target}: no split project tag or monolithic source {origin}/{subdir}')
+        destination = port / target
+        if destination.exists():
+            shutil.rmtree(destination)
+        destination.symlink_to(source, target_is_directory=True)
+        projects[target] = {'url': projects[origin]['url'], 'commit': projects[origin]['commit'],
+                            'tag': projects[origin]['tag'], 'path': origin + '/' + subdir}
     return projects
 
 
@@ -490,7 +513,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     if int(version.split('.')[0]) < 36:
         flags += ' -UHAVE_REALLOCARRAY'
     if int(version.split('.')[0]) <= 33:
-        flags += ' -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION'
+        flags += ' -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_ENABLE_CXX20_REMOVED_TYPE_TRAITS'
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
