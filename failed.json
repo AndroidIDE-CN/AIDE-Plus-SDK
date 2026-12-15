@@ -175,10 +175,10 @@
     "manual": true
   },
   "build-tools-33.0.3": {
-    "attempts": 13,
-    "date": "2026-12-15T13:44:19.598068+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49553002489/attempts/1",
-    "reason": "build: ld.lld: error: undefined symbol: android::incfs::IncFsFileMap::~IncFsFileMap()",
+    "attempts": 14,
+    "date": "2026-12-15T14:28:51.759257+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
+    "reason": "build: FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.3/native/port/src/abseil-cpp/CMakeLists.txt'",
     "manual": true
   },
   "build-tools-37.0.0": {
