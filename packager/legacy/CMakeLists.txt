@@ -82,3 +82,38 @@ units(dex ${SRC}/dalvik/libdex)
 units(dump ${SRC}/dalvik/dexdump)
 add_executable(dexdump ${dex} ${dump})
 target_link_libraries(dexdump PRIVATE ${deps})
+
+# Android 8 introduced aapt2 before the shared standalone CMake port existed.
+# Add a small source-tree build definition from the selected AOSP Android.bp
+# inputs while retaining the AOSP implementation and its bundled lite runtime.
+if("aapt2" IN_LIST SDK_TOOLS)
+    set(protobuf_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(protobuf_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    set(protobuf_BUILD_PROTOC_BINARIES OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${SRC}/protobuf/cmake ${CMAKE_CURRENT_BINARY_DIR}/protobuf EXCLUDE_FROM_ALL)
+    set(AAPT2 ${SRC}/base/tools/aapt2)
+    file(GLOB_RECURSE aapt2_sources ${AAPT2}/*.cpp)
+    list(FILTER aapt2_sources EXCLUDE REGEX "(_test[.]cpp$|/test/|/tests/|/jni/|/integration-tests/)")
+    set(aapt2_proto_sources)
+    file(GLOB_RECURSE aapt2_proto_files ${AAPT2}/*.proto)
+    foreach(proto IN LISTS aapt2_proto_files)
+        file(RELATIVE_PATH proto_rel ${AAPT2} ${proto})
+        get_filename_component(proto_dir ${proto_rel} DIRECTORY)
+        get_filename_component(proto_name ${proto_rel} NAME_WE)
+        set(generated_dir ${CMAKE_CURRENT_BINARY_DIR}/aapt2-proto/${proto_dir})
+        set(generated_cc ${generated_dir}/${proto_name}.pb.cc)
+        set(generated_h ${generated_dir}/${proto_name}.pb.h)
+        add_custom_command(OUTPUT ${generated_cc} ${generated_h}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${generated_dir}
+            COMMAND ${PROTOC_PATH} --cpp_out=${CMAKE_CURRENT_BINARY_DIR}/aapt2-proto
+                    --proto_path=${AAPT2} ${proto}
+            DEPENDS ${proto} ${PROTOC_PATH} VERBATIM)
+        list(APPEND aapt2_proto_sources ${generated_cc})
+    endforeach()
+    add_executable(aapt2 ${aapt2_sources} ${aapt2_proto_sources})
+    target_include_directories(aapt2 PRIVATE ${AAPT2} ${CMAKE_CURRENT_BINARY_DIR}/aapt2-proto
+        ${SRC}/protobuf/src ${SRC}/base/tools ${SRC}/base/libs/androidfw/include)
+    target_compile_options(aapt2 PRIVATE -fno-exceptions -fno-rtti)
+    target_compile_definitions(aapt2 PRIVATE AAPT_VERSION="${SDK_VERSION}")
+    target_link_libraries(aapt2 PRIVATE resource_tools ${deps} libprotobuf-lite)
+endif()

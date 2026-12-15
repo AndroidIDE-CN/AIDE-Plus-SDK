@@ -15,7 +15,7 @@ from packager.batch import plan
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import adapt_aapt2_flag_remover, adapt_dependency_layout, prune_missing_port_sources
+from packager.native import adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout, prune_missing_port_sources
 from packager.upstream import get_official_package
 
 
@@ -136,6 +136,25 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('add_subdirectory(src/pcre/dist2 EXCLUDE_FROM_ALL)', text)
             self.assertIn('add_subdirectory(src/lz4/contrib/cmake_unofficial EXCLUDE_FROM_ALL)', text)
             self.assertIn('add_library(libzopfli STATIC ${AIDE_ZOPFLI_SOURCES})', text)
+
+    def test_aapt2_sources_follow_selected_aosp_android_bp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            src = root / 'src'
+            aapt2 = src / 'base/tools/aapt2'
+            aapt2.mkdir(parents=True)
+            (aapt2 / 'Android.bp').write_text('cc_library_host_static {\n'
+                '    name: "libaapt2",\n    srcs: [\n'
+                '        "StringPool.cpp",\n        "util/BigBuffer.cpp",\n'
+                '    ],\n}\n')
+            (aapt2 / 'StringPool.cpp').touch()
+            (aapt2 / 'util').mkdir()
+            (aapt2 / 'util/BigBuffer.cpp').touch()
+            cmake = root / 'aapt2.cmake'
+            cmake.write_text('add_library(libaapt2 STATIC\n ${AAPT2_PROTO_SRC} ${AAPT2_PROTO_HDRS}\n)\n')
+            self.assertEqual(adapt_aapt2_sources(src, cmake), ['StringPool.cpp', 'util/BigBuffer.cpp'])
+            self.assertTrue(adapt_aapt2_sources(src, cmake) == [])
+            self.assertIn('${SRC}/base/tools/aapt2/StringPool.cpp', cmake.read_text())
 
     def test_archive_rejects_traversal_and_links(self):
         with tempfile.TemporaryDirectory() as directory:

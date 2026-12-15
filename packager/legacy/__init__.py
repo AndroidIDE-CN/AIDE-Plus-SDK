@@ -96,8 +96,9 @@ def legacy_sources(src, tag, major, fetch):
             tagged = []
             for candidate in available:
                 match = re.fullmatch(r'android-(\d+)\.(\d+)\.(\d+)_r\d+', candidate)
-                if match and tuple(map(int, match.groups()))[:3] <= target:
-                    tagged.append((tuple(map(int, match.groups())), candidate))
+                key = tuple(map(int, match.groups())) if match else ()
+                if key and key[0] == target[0] and key[:3] <= target[:3]:
+                    tagged.append((key, candidate))
             require(tagged, f'{name}: no compatible AOSP tag for {tag}')
             selected = max(tagged)[1]
         sha = fetch(url, src / name, 'refs/tags/' + selected, sparse)
@@ -109,12 +110,25 @@ def legacy_sources(src, tag, major, fetch):
 def build_legacy(work, lock, ndk, jobs):
     src = work / 'port/src'
     prepare(src, lock['api'])
+    protoc = None
+    if 'aapt2' in lock['native']:
+        proto = src / 'protobuf'
+        proto_root = proto if (proto / 'CMakeLists.txt').is_file() else proto / 'cmake'
+        host = work / 'host'
+        subprocess.run(['cmake', '-G', 'Ninja', '-S', proto_root, '-B', host,
+                        '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF',
+                        '-Dprotobuf_INSTALL=OFF', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1'], check=True)
+        subprocess.run(['cmake', '--build', host, '--target', 'protoc', '-j', jobs], check=True)
+        protoc = host / 'protoc'
     build = work / 'target'
     flags = f'-ffile-prefix-map={work}=.'
-    subprocess.run(['cmake', '-G', 'Ninja', '-S', Path(__file__).parent, '-B', build,
-                    '-DCMAKE_BUILD_TYPE=MinSizeRel', f'-DSRC={src}', f"-DSDK_VERSION={lock['version']}",
-                    f"-DSDK_API={lock['api']}", '-DSDK_TOOLS=' + ';'.join(lock['native']),
-                    f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake',
-                    '-DANDROID_ABI=arm64-v8a', f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static',
-                    f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}'], check=True)
+    configure = ['cmake', '-G', 'Ninja', '-S', Path(__file__).parent, '-B', build,
+                 '-DCMAKE_BUILD_TYPE=MinSizeRel', f'-DSRC={src}', f"-DSDK_VERSION={lock['version']}",
+                 f"-DSDK_API={lock['api']}", '-DSDK_TOOLS=' + ';'.join(lock['native']),
+                 f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake',
+                 '-DANDROID_ABI=arm64-v8a', f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static',
+                 f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}']
+    if protoc:
+        configure.append(f'-DPROTOC_PATH={protoc}')
+    subprocess.run(configure, check=True)
     subprocess.run(['cmake', '--build', build, '-j', jobs, '--target', *lock['native']], check=True)

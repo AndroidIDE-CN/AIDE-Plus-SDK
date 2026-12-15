@@ -95,6 +95,9 @@ def sources(work, port, tag, pin):
     # mkbootimg is configured only by the omitted `others` directory. Before
     # Android 10 it lived inside system/core and had no standalone project tag.
     records = [record for record in records if record['path'] != 'src/mkbootimg']
+    if kind == 'build-tools':
+        # Compression libraries belong to adb/f2fs targets, not build-tools.
+        records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
     if tag.startswith('android-') and int(tag.split('-')[1].split('.')[0]) >= 17:
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -248,6 +251,29 @@ def adapt_aapt2_flag_remover(src, cmake_file):
     return remover
 
 
+def adapt_aapt2_sources(src, cmake_file):
+    """Add source files required by the selected AOSP libaapt2 Android.bp."""
+    src = Path(src)
+    cmake_file = Path(cmake_file)
+    bp = (src / 'base/tools/aapt2/Android.bp').read_text(encoding='utf-8')
+    block = re.search(r'(?ms)^cc_library_host_static\s*\{\s*name:\s*"libaapt2",(.*?)(?=^\})', bp)
+    require(block is not None, 'AOSP aapt2 Android.bp has no libaapt2 source list')
+    source_list = re.search(r'(?s)\bsrcs:\s*\[(.*?)\]', block[1])
+    require(source_list is not None, 'AOSP libaapt2 has no source list')
+    expected = re.findall(r'"([^"\n]+\.(?:cc|cpp))"', source_list[1])
+    text = cmake_file.read_text(encoding='utf-8')
+    configured = set(re.findall(r'\$\{SRC\}/base/tools/aapt2/([A-Za-z0-9_./+-]+\.(?:cc|cpp))', text))
+    missing = [name for name in expected if name not in configured and
+               (src / 'base/tools/aapt2' / name).is_file()]
+    if missing:
+        anchor = '${AAPT2_PROTO_SRC} ${AAPT2_PROTO_HDRS}'
+        require(anchor in text, 'aapt2 CMake port has no library source insertion point')
+        text = text.replace(anchor, '\n'.join('${SRC}/base/tools/aapt2/' + name for name in missing) +
+                            '\n    ' + anchor)
+        cmake_file.write_text(text, encoding='utf-8', newline='\n')
+    return missing
+
+
 def prune_missing_port_sources(port):
     """Drop optional CMake sources absent from the selected AOSP release tag.
 
@@ -329,6 +355,15 @@ def adapt_port(port, kind, version):
     # Don't configure unrelated executables: they can require other projects.
     other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
     omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
+    if kind == 'build-tools':
+        omit('CMakeLists.txt', 'add_subdirectory(src/lz4/build/cmake',
+             'add_subdirectory(src/zstd/build/cmake')
+        omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
+        for target in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
+            omit('build-tools/' + target, 'lz4_static', 'libzstd_static', 'libincfs')
+        omit('lib/libandroidfw.cmake', '/incfs_inline')
+        omit('build-tools/aapt.cmake', '/incfs')
+        omit('build-tools/aapt2.cmake', '/incfs')
     adapt_dependency_layout(port)
     if major <= 33 and kind == 'build-tools':
         # ART predates C++20, while incfs uses C++20. Keep the dialect scoped
@@ -387,6 +422,10 @@ def adapt_port(port, kind, version):
         # and class. Select the implementation present in the checked-out AOSP
         # tree and make sure the port actually compiles it.
         adapt_aapt2_flag_remover(src, port / 'build-tools/aapt2.cmake')
+    if 'aapt2' in TOOLS[kind] and (src / 'base/tools/aapt2/Android.bp').is_file():
+        added = adapt_aapt2_sources(src, port / 'build-tools/aapt2.cmake')
+        if added:
+            print('Added AOSP aapt2 library sources absent from CMake port:', ', '.join(added), flush=True)
     if major >= 36:
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
