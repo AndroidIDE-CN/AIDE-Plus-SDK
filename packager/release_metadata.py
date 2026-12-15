@@ -48,8 +48,14 @@ def create(kind, version, archive, package_root, source_lock, output, packager=N
         require(google == lock['googleJava'], 'Google metadata mismatch')
         source += f'，Java 来自 Google {version}'
         companions = [companion(json.loads((ROOT / 'index.json').read_text(encoding='utf-8'))['packages'], version)]
+        companion_version = companions[0].removeprefix('platform-tools-')
+        if companion_version.split('.')[0] == version.split('.')[0]:
+            companion_note = f'- 配套：`{companions[0]}`（索引中已发布的同大版本稳定版）\n'
+        else:
+            companion_note = f'- 配套：`{companions[0]}`（没有同大版本已发布条目，使用已发布的最新稳定版）\n'
     else:
         companions = []
+        companion_note = ''
 
     build = {
         'packager': packager or os.environ.get('GITHUB_SHA') or subprocess.check_output(
@@ -82,6 +88,7 @@ def create(kind, version, archive, package_root, source_lock, output, packager=N
         f'- 大小：{metadata["size"]} bytes\n'
         f'- 安装位置：`android-sdk/{"build-tools/" + version if kind == "build-tools" else "platform-tools"}`\n'
         f'- 工具链最低 API：28\n\n'
+        f'{companion_note}\n'
         f'<!-- aide-plus-sdk: {json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))} -->\n',
         encoding='utf-8')
     print(json.dumps({'manifest': str(manifest), 'notes': str(notes), 'sourceLock': str(lock_path)}, indent=2))

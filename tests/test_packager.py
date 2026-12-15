@@ -217,6 +217,22 @@ class PackagerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_index(data)
 
+    def test_index_explains_latest_stable_companion_fallback(self):
+        def release(kind, version):
+            tag = kind + '-' + version
+            return {'tagName': tag, 'isDraft': False, 'isPrerelease': False,
+                    'assets': [{'name': tag + '-aarch64-linux-android.tar.xz',
+                                'digest': 'sha256:' + 'a' * 64, 'size': 1}],
+                    'body': '<!-- aide-plus-sdk: ' + json.dumps({
+                        'package': {'kind': kind, 'version': version, 'source': 'AOSP',
+                                    'expandedSize': 1, 'upstream': {'url': 'https://example.com'}},
+                        'build': {'packager': 'fixture', 'date': '2026-12-15'}}) + ' -->'}
+        data = build_index([release('build-tools', '21.0.0'), release('platform-tools', '37.0.3')])
+        bt = next(p for p in data['packages'] if p['kind'] == 'build-tools')
+        self.assertEqual(bt['companions'], ['platform-tools-37.0.3'])
+        self.assertIn('没有同大版本已发布 platform-tools', bt['source'])
+        self.assertTrue(validate_index(data))
+
     def test_dynamic_symbol_parser(self):
         text = '''  1: 0000000000000000 0 FUNC GLOBAL DEFAULT UND open
           2: 0000000000000000 0 FUNC WEAK DEFAULT UND optional

@@ -74,6 +74,9 @@ def build_index(data, repo=REPO):
     for package in packages:
         if package['kind'] == 'build-tools':
             package['companions'] = [companion(packages, package['version'])]
+            selected = package['companions'][0]
+            if version_key(selected.removeprefix('platform-tools-'))[0] != version_key(package['version'])[0]:
+                package['source'] += f'；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 {selected}'
     packages.sort(key=lambda package: (package['kind'], tuple(-int(part) for part in package['version'].split('.'))))
     return {'format': 1, 'repository': repo, 'packages': packages}
 
