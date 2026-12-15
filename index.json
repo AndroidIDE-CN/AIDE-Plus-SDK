@@ -696,6 +696,48 @@
       ]
     },
     {
+      "id": "build-tools-22.0.0",
+      "kind": "build-tools",
+      "version": "22.0.0",
+      "label": "Build Tools 22.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-22.0.0/build-tools-22.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "f588e4dec1361f702d18963c1af38dd02f2b8a80cb9574e78a7b8dfbde94558a",
+      "size": 13778836,
+      "archiveRoot": "build-tools-22.0.0",
+      "minApi": 28,
+      "expandedSize": 40377399,
+      "prerelease": false,
+      "source": "原生工具由 android-5.1.1_r28 构建（AOSP 模板 22.0.0），Java 来自 Google 22.0.0；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-5.1.1_r28",
+        "template": "22.0.0",
+        "native": [
+          "aapt",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-22.0.0/sources-lock-build-tools-22.0.0.json",
+          "sha256": "c83f0aa55073d1949cf44c2d813921bd2dccba0144d18d550d78e582e44d3dbf"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r22-linux.zip",
+          "sha1": "a8a1619dd090e44fac957bce6842e62abf87965b",
+          "size": 33104280
+        }
+      },
+      "build": {
+        "packager": "b4af215dcb053b8e0b12e125ba4bfac269b157a2",
+        "date": "2026-12-15"
+      },
+      "companions": [
+        "platform-tools-37.0.3"
+      ]
+    },
+    {
       "id": "build-tools-21.0.0",
       "kind": "build-tools",
       "version": "21.0.0",
