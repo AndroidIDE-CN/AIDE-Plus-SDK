@@ -70,11 +70,11 @@
     "manual": false
   },
   "build-tools-23.0.3": {
-    "attempts": 2,
-    "date": "2026-12-15T03:18:46.114307+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49452164635/attempts/1",
-    "reason": "build: clang: error: no such file or directory: '('",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T11:24:29.275083+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49519650553/attempts/1",
+    "reason": "build: ld.lld: error: undefined symbol: __android_log_error_write",
+    "manual": true
   },
   "build-tools-24.0.0": {
     "attempts": 2,
