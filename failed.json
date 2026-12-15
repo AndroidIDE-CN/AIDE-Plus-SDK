@@ -118,13 +118,6 @@
     "reason": "build: clang: error: no such file or directory: '('",
     "manual": false
   },
-  "build-tools-25.0.2": {
-    "attempts": 1,
-    "date": "2026-12-15T02:54:51.409545+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49446502912/attempts/1",
-    "reason": "smoke: subprocess.CalledProcessError: Command '['docker', 'run', '--rm', '--platform=linux/arm64', '--network=none', '-v', '/home/runner/work/_temp/package/build-tools-25.0.2:/pkg:ro', '-v', '/tmp/aide-sdk-smoke-9mqp6ubh:/smoke', '--entrypoint', '/system/bin/sh', 'termux/termux-docker@sha256:79a8f193dbe58ff951313341e5951588183b3a48debc082395939fdf415f2f32', '-c', 'test -x /system/bin/linker64 && set -eux\\ncd /smoke\\nbt=/pkg/android-sdk/build-tools/25.0.2\\n$bt/aapt version\\n$bt/aapt package -f -M AndroidManifest.xml -S res -F app.apk\\n$bt/aapt dump res",
-    "manual": false
-  },
   "build-tools-26.0.0": {
     "attempts": 1,
     "date": "2026-12-15T11:01:11.568712+00:00",
