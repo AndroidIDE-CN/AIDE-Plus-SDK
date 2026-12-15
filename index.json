@@ -1478,6 +1478,44 @@
         "date": "2026-12-15"
       },
       "companions": []
+    },
+    {
+      "id": "platform-tools-29.0.6",
+      "kind": "platform-tools",
+      "version": "29.0.6",
+      "label": "Platform Tools 29.0.6",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-29.0.6/platform-tools-29.0.6-aarch64-linux-android.tar.xz",
+      "sha256": "ac4a8e7f185a8d32ddd15791fd9267f396996976731497e3a280309e31698697",
+      "size": 9394908,
+      "archiveRoot": "platform-tools-29.0.6",
+      "minApi": 28,
+      "expandedSize": 52758020,
+      "prerelease": false,
+      "source": "原生工具由 platform-tools-29.0.6 构建（AOSP 模板 29.0.6）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "platform-tools-29.0.6",
+        "template": "29.0.6",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-29.0.6/sources-lock-platform-tools-29.0.6.json",
+          "sha256": "5597d2c2eec5fb2f3e3e3f9666113f6d2847155179a188a6989603313780582f"
+        }
+      },
+      "build": {
+        "packager": "cbc1e97386a3189558003cc1ea66664aad4edabe",
+        "date": "2026-12-15"
+      },
+      "companions": []
     }
   ]
 }
