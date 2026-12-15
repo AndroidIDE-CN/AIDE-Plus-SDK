@@ -17,7 +17,7 @@ from . import API, CONFIG, TOOLS, require, write_json
 from .batch import platform_versions
 from .build import _audit_official_native_inventory
 from .sdk import _fetch
-from .sources import candidates, nearest, revision, TEMPLATES, version_key
+from .sources import ANDROID, PLATFORM, candidates, nearest, nearest_project_tag, revision, TEMPLATES, version_key
 from .upstream import get_official_package, repository_packages
 
 PORT = 'https://github.com/lzhiyong/android-sdk-tools.git'
@@ -74,8 +74,14 @@ def sources(work, port, tag, pin):
         require(url.startswith('https://android.googlesource.com/platform/') or url == 'https://github.com/madler/zlib', url)
         ref = rec.get('branch', tag)
         require(ref == tag or (url.endswith('/zlib') and ref == 'v1.3.1'), ref)
-        sha = fetch(url, port / path, 'refs/tags/' + ref, sparse)
-        return path, {'url': url, 'commit': sha, 'tag': ref}
+        selected = ref
+        if ANDROID.fullmatch(ref) or PLATFORM.fullmatch(ref):
+            refs = subprocess.check_output(['git', 'ls-remote', '--tags', '--refs', url], text=True)
+            available = {line.split('refs/tags/', 1)[1] for line in refs.splitlines()
+                         if 'refs/tags/' in line}
+            selected = nearest_project_tag(ref, available)
+        sha = fetch(url, port / path, 'refs/tags/' + selected, sparse)
+        return path, {'url': url, 'commit': sha, 'tag': selected}
     records = json.loads(manifest.read_text())
     if tag.startswith('android-') and int(tag.split('-')[1].split('.')[0]) >= 17:
         records.append({'path': 'src/fs_mgr', 'url': 'https://android.googlesource.com/platform/system/fs/fs_mgr'})
@@ -140,6 +146,7 @@ def compat(src):
     edit('fmtlib/include/fmt/core.h', 'define FMT_CONSTEVAL consteval', 'define FMT_CONSTEVAL constexpr')
     edit('openscreen/platform/api/task_runner.h', 'std::packaged_task<void() noexcept>',
          'std::packaged_task<void()>')
+    edit('adb/adb_mdns.h', '#include <optional>', '#include <functional>\n#include <optional>')
     for api in (29, 30, 36):
         edit('core/libprocessgroup/cgrouprc/include/android/cgrouprc.h', f'__INTRODUCED_IN({api})', '')
     edit('art/libartbase/base/unix_file/fd_file.cc', '#if defined(__BIONIC__)\n',
@@ -212,7 +219,7 @@ def prune_missing_port_sources(port):
     """
     port = Path(port)
     src = port / 'src'
-    source = re.compile(r'^[ \t]*\$\{SRC\}/([A-Za-z0-9_./+-]+\.(?:c|cc|cpp|cxx|s|S|asm))[ \t]*$', re.M)
+    source = re.compile(r'^[ \t]*\$\{SRC\}/([A-Za-z0-9_./+-]+\.(?:c|cc|cpp|cxx|s|S|asm|proto))[ \t]*$', re.M)
     removed = []
     definitions = [port / 'CMakeLists.txt']
     for directory in ('lib', 'build-tools', 'platform-tools'):

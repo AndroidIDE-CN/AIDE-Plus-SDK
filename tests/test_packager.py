@@ -2,7 +2,7 @@ import io
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from packager.failures import update
-from packager.sources import nearest, history, api_levels, revision
+from packager.sources import nearest, nearest_project_tag, history, api_levels, revision
 import json
 import tarfile
 import tempfile
@@ -50,6 +50,13 @@ class PackagerTest(unittest.TestCase):
         self.assertEqual(api_levels('<tr><td>L</td><td>12</td><td>API level 32</td><td>12.1</td></tr>'),
                          {(12, 1): 32})
         self.assertEqual(history('<h4>37.0.4</h4><h4>36.0.2 (Sep 2025)</h4>', '37.0.3'), {'36.0.2'})
+        self.assertEqual(nearest_project_tag('android-11.0.0_r48',
+                                             ['android-11.0.0_r1', 'android-11.0.0_r25']),
+                         'android-11.0.0_r25')
+        self.assertEqual(nearest_project_tag('platform-tools-29.0.6',
+                                             ['platform-tools-29.0.5', 'platform-tools-30.0.0']),
+                         'platform-tools-29.0.5')
+        self.assertEqual(nearest_project_tag('android-11.0.0_r48', []), 'android-11.0.0_r48')
 
     def test_aapt2_flag_remover_is_added_for_both_source_layouts(self):
         with tempfile.TemporaryDirectory() as directory:

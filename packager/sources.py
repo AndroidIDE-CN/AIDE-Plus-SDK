@@ -57,6 +57,32 @@ def revision(text, api):
     return revisions[0].strip().replace('${PLATFORM_SDK_VERSION}', str(api))
 
 
+def nearest_project_tag(requested, available):
+    """Use the requested AOSP tag or the closest older tag in its major line."""
+    available = set(available)
+    if requested in available:
+        return requested
+    if android := ANDROID.fullmatch(requested):
+        target = tuple(map(int, android.groups()))
+        candidates = []
+        for tag in available:
+            if match := ANDROID.fullmatch(tag):
+                key = tuple(map(int, match.groups()))
+                if key[0] == target[0] and key <= target:
+                    candidates.append((key, tag))
+        return max(candidates)[1] if candidates else requested
+    if platform := PLATFORM.fullmatch(requested):
+        target = version_key(platform[1])
+        candidates = []
+        for tag in available:
+            if match := PLATFORM.fullmatch(tag):
+                key = version_key(match[1])
+                if key[0] == target[0] and key <= target:
+                    candidates.append((key, tag))
+        return max(candidates)[1] if candidates else requested
+    return requested
+
+
 def candidates(work, kind, major):
     """Fetch trees once per distinct commit, then just the needed template blobs."""
     work = Path(work)
