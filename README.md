@@ -47,11 +47,11 @@ AIDE+ currently has `SdkPackageMerge` update platform-tools and cmdline-tools as
 
 ## Workflows
 
-`ci.yml` runs standard-library unit tests and index validation on PRs and pushes to `main`. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs daily at 03:17 UTC or on demand and continues processing the backlog in later runs. See [RESULTS.md](RESULTS.md) for actual results.
+`ci.yml` runs standard-library unit tests and index validation on pull requests and manual runs. `release.yml` builds and checks ELF files on x86_64 Ubuntu and runs smoke tests in a bionic container on ARM64 Ubuntu. Only then does it publish and regenerate `index.json` from public Releases. It can be dispatched manually for a single component version. `batch.yml` runs only on demand (there is no schedule); later manual runs continue the backlog. See [RESULTS.md](RESULTS.md) for actual results.
 
 ## Automatic discovery and nearest source
 
-The daily batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six missing items per run, ordered newest first with five concurrent builds, then continues on later runs.
+Each batch reads every stable `channel-0` Linux build-tools package in Google `repository2-3.xml` from `21.0.0`, and supplements platform-tools with the last stable release in each major version found in Google's release history. It dispatches up to six missing items per run, ordered newest first with five concurrent builds, then continues on later runs.
 
 Native tools are built from the AOSP tag in the same major whose source template is nearest to the official version; ties choose the newer tag. The selected tag, template, project commits, native inventory and exclusions are stored in `aide-source.json`, the source lock, the index `source`, and release notes. Java tools remain from the SHA-1 verified Google Linux ZIP. A build-tools companion is a published stable platform-tools entry from the same major where available, otherwise the newest published stable entry, with the fallback explained in index source text and release notes. The App installs that companion separately into `android-sdk/platform-tools`.
 
