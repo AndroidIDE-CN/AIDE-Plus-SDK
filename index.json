@@ -709,6 +709,44 @@
         "date": "2026-12-14"
       },
       "companions": []
+    },
+    {
+      "id": "platform-tools-33.0.3",
+      "kind": "platform-tools",
+      "version": "33.0.3",
+      "label": "Platform Tools 33.0.3",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-33.0.3/platform-tools-33.0.3-aarch64-linux-android.tar.xz",
+      "sha256": "e1f859ffa441f6e59354af71b80ca3ad4fd657b6404ed0be3b84c0b44559c1af",
+      "size": 16607752,
+      "archiveRoot": "platform-tools-33.0.3",
+      "minApi": 28,
+      "expandedSize": 92612243,
+      "prerelease": false,
+      "source": "原生工具由 platform-tools-33.0.3 构建（AOSP 模板 33.0.3）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "platform-tools-33.0.3",
+        "template": "33.0.3",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-33.0.3/sources-lock-platform-tools-33.0.3.json",
+          "sha256": "941669ab8e62a21838ae9efbd914ae23c65cf3500b35af31ff61d040cc72b0b1"
+        }
+      },
+      "build": {
+        "packager": "41d583d58d206898edaacbfbfec2bbbefb2e4562",
+        "date": "2026-12-15"
+      },
+      "companions": []
     }
   ]
 }
