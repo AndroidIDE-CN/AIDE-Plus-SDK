@@ -361,8 +361,11 @@ def adapt_port(port, kind, version):
     other = 'platform-tools' if kind == 'build-tools' else 'build-tools'
     omit('CMakeLists.txt', 'add_subdirectory(others)', f'add_subdirectory({other})')
     if kind == 'build-tools':
-        omit('CMakeLists.txt', 'add_subdirectory(src/lz4/build/cmake',
-             'add_subdirectory(src/zstd/build/cmake')
+        for dependency in ('lz4', 'zstd'):
+            line = f'add_subdirectory(src/{dependency}/build/cmake EXCLUDE_FROM_ALL)'
+            root_cmake = (port / 'CMakeLists.txt').read_text()
+            if line in root_cmake:
+                replace('CMakeLists.txt', line, '')
         omit('lib/CMakeLists.txt', 'include(libincfs.cmake)')
         for target in ('aapt.cmake', 'aapt2.cmake', 'split-select.cmake'):
             omit('build-tools/' + target, 'lz4_static', 'libzstd_static', 'libincfs')

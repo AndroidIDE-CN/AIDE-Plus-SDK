@@ -87,7 +87,7 @@ def legacy_sources(src, tag, major, fetch):
                                      'libs/androidfw', 'include/androidfw']),
         'core': ('system/core', ['include', 'libutils', 'libcutils', 'liblog', 'libziparchive', 'base', 'libsystem/include', 'libbacktrace']),
         'build': ('build', ['tools/zipalign']), 'development': ('development', ['sdk']),
-        'native': ('frameworks/native', ['include', 'libs/utils']),
+        'native': ('frameworks/native', ['include', 'libs/utils', 'libs/binder/include']),
         'dalvik': ('dalvik', ['dexdump', 'libdex', 'vm']),
     }
     for name in ('libpng', 'expat', 'zopfli'):

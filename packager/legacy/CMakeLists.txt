@@ -17,7 +17,7 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR} ${SRC}/core/libutils/include
     ${SRC}/core/libcutils/include ${SRC}/core/liblog/include ${SRC}/core/base/include
     ${SRC}/core/libziparchive/include ${SRC}/core/include ${SRC}/core/libsystem/include
     ${SRC}/core/libbacktrace/include ${SRC}/base/include ${SRC}/base/libs/androidfw/include
-    ${SRC}/native/include ${SRC}/dalvik ${SRC}/safe-iop/include ${SRC}/libpng
+    ${SRC}/native/include ${SRC}/native/libs/binder/include ${SRC}/dalvik ${SRC}/safe-iop/include ${SRC}/libpng
     ${SRC}/expat ${SRC}/expat/lib ${SRC}/zopfli/src)
 
 function(units result dir)
