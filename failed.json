@@ -56,10 +56,10 @@
     "manual": true
   },
   "build-tools-28.0.0": {
-    "attempts": 5,
-    "date": "2026-12-15T13:40:50.784518+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49551374099/attempts/1",
-    "reason": "build: fatal: couldn't find remote ref refs/tags/android-9.0.0_r61",
+    "attempts": 6,
+    "date": "2026-12-15T14:38:39.614349+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
+    "reason": "build: collect2: error: ld returned 1 exit status",
     "manual": true
   },
   "build-tools-28.0.1": {
