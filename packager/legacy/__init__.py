@@ -16,7 +16,12 @@ def prepare(src, major):
     change('core/libziparchive/zip_archive.cc', '#include <JNIHelp.h>', '#include <unistd.h>')
     change('dalvik/libdex/SysUtil.cpp', '#include <JNIHelp.h>', '#include <unistd.h>')
     change('base/tools/aapt/ResourceIdCache.cpp', '= hash(hashedName)', '= ::hash(hashedName)')
-    if major <= 22:
+    # safe-iop checks the operand widths before doing checked arithmetic.
+    change('dalvik/libdex/DexDataMap.cpp', 'safe_mul(&size, maxCount, sizeof',
+           'safe_mul(&size, size_t(maxCount), sizeof')
+    change('dalvik/libdex/DexSwapVerify.cpp', 'safe_mul(NULL, (_count), (_elemSize))',
+           'safe_mul(NULL, size_t(_count), size_t(_elemSize))')
+    if major == 21:
         # In pre-C++11 libutils char16_t was a typedef for uint16_t. Keep
         # the private UTF-16 interfaces consistent with NDK libc++.
         for folder in ['base/include/androidfw', 'base/libs/androidfw', 'base/tools/aapt', 'base/tools/split-select']:
@@ -37,9 +42,11 @@ def legacy_sources(src, tag, major, fetch):
         'native': ('frameworks/native', ['include', 'libs/utils']),
         'dalvik': ('dalvik', ['dexdump', 'libdex', 'vm']),
     }
-    for name in ('libpng', 'expat', 'zopfli', 'safe-iop'):
+    for name in ('libpng', 'expat', 'zopfli'):
         projects[name] = ('external/' + name, [])
-    if major >= 23:
+    if major <= 28:
+        projects['safe-iop'] = ('external/safe-iop', [])
+    if major >= 24:
         projects['aidl'] = ('system/tools/aidl', [])
     if major >= 26:
         projects['protobuf'] = ('external/protobuf', [])

@@ -123,6 +123,9 @@ def compat(src):
         path = src / name
         if path.exists() and old in (text := path.read_text()):
             path.write_text(text.replace(old, new))
+    # CombinedIterator returns a pair of references by value. libc++ swaps temporaries.
+    edit('base/libs/androidfw/include/androidfw/CombinedIterator.h',
+         'swap(RefPair& l, RefPair& r)', 'swap(RefPair l, RefPair r)')
     edit('logging/liblog/include/android/log.h', '__INTRODUCED_IN(30)', '')
     # The port builds these two APEX libraries into the host executable. The
     # system APEX API floor is not the API floor of those local definitions.
@@ -225,6 +228,7 @@ def adapt_port(port, kind, version):
         for filename, prefix, flags in (
             ('base/libs/androidfw/include/android_content_res.h', 'android_content_res',
              ['resource_readwrite_flags', 'xml_file_size_limit']),
+            ('art/libartbase/com_android_art_native_flags.h', 'com_android_art_native_flags', ['test_rw']),
             ('art/libartbase/com_android_art_rw_flags.h', 'com_android_art_rw_flags',
              ['test_rw_flag', 'read_only_dynamic_code_load_ww_log', 'read_only_dynamic_code_load_throw_exception'])):
             path = src / filename

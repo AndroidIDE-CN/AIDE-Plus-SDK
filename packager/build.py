@@ -12,6 +12,7 @@ from .upstream import aosp_source_properties, get_official_package, verify_offic
 
 JAVA_FILES = {'d8', 'apksigner', 'core-lambda-stubs.jar', 'NOTICE.txt', 'runtime.properties',
               'dx', 'mainDexClasses', 'mainDexClasses.rules', 'mainDexClassesNoAapt.rules'}
+
 def java_payload(name):
     return name in JAVA_FILES or name.endswith('.jar') and not name.startswith('renderscript/')
 
@@ -65,7 +66,9 @@ def _copy_official_java(archive_path, target, version):
             if launcher in copied or f'lib/{launcher}.jar' in copied:
                 required.update({launcher, f'lib/{launcher}.jar'})
         if major >= 28:
-            required.update({'d8', 'lib/d8.jar', 'apksigner', 'lib/apksigner.jar', 'core-lambda-stubs.jar'})
+            required.update({'apksigner', 'lib/apksigner.jar', 'core-lambda-stubs.jar'})
+        if major >= 29 or 'd8' in copied:
+            required.update({'d8', 'lib/d8.jar'})
         else:
             required.update({'dx', 'lib/dx.jar'})
         require(required <= copied, f'official Java payload is incomplete: {sorted(required - copied)}')
