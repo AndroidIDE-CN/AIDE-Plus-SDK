@@ -235,6 +235,8 @@ def adapt_port(port, kind, version):
             if not path.exists():
                 path.write_text('#pragma once\n' + ''.join(
                     f'inline bool {prefix}_{flag}() {{ return false; }}\n' for flag in flags))
+    if major >= 35 and (src / 'base/tools/aapt2/link/FlagNotEnabledResourceRemover.cpp').is_file():
+        replace('build-tools/aapt2.cmake', 'FlagDisabledResourceRemover', 'FlagNotEnabledResourceRemover')
     if major >= 36:
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')

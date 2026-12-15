@@ -67,7 +67,7 @@ $bt/zipalign -f 4 app.apk aligned.apk
 $bt/zipalign -c -v 4 aligned.apk
 $bt/aidl -I. org/example/smoke/IEcho.aidl IEcho.java
 grep -F 'int echo(' IEcho.java
-if [ ${{version%%.*}} -ge 26 ]; then
+if [ {version.split(".")[0]} -ge 26 ]; then
     $bt/dexdump dex/classes.dex > dump.txt
     grep -F 'LHello;' dump.txt
 else
