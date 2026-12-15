@@ -161,11 +161,11 @@
     "manual": false
   },
   "build-tools-33.0.1": {
-    "attempts": 2,
-    "date": "2026-12-15T11:46:18.170002+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49531916504/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-33.0.1/native/port/src/incremental_delivery/incfs/incfs.cpp:112:49: error: no member named 'starts_with' in 'std::string'",
-    "manual": false
+    "attempts": 3,
+    "date": "2026-12-15T12:07:40.227074+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49535183791/attempts/1",
+    "reason": "build: ld.lld: error: undefined symbol: aapt::StringPool::Ref::Ref(aapt::StringPool::Ref const&)",
+    "manual": true
   },
   "build-tools-33.0.2": {
     "attempts": 2,
