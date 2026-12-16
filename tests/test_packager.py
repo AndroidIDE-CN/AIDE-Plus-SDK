@@ -23,6 +23,9 @@ from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adap
                              adapt_dex_file_stream_patch, needs_dex_file_stream_patch,
                              adapt_legacy_android_mk_projects, adapt_dependency_layout,
                              adapt_cmsg_page_size, adapt_legacy_adb, adapt_legacy_boringssl,
+                             adapt_fastboot_fd_compat,
+                             adapt_adb_usb_dispatch,
+                             adapt_bundled_liblog_api,
                              adapt_libbase_log_symbols,
                              adapt_libusb_poll_posix,
                              adapt_log_read_unused,
@@ -386,6 +389,32 @@ class PackagerTest(unittest.TestCase):
                 self.assertIn(f'target_sources(libadb PRIVATE ${{SRC}}/adb/{relative})', cmake.read_text())
             self.assertIn('target_compile_definitions(libfastdeploy PRIVATE ADB_HOST=1)', cmake.read_text())
 
+    def test_legacy_fastboot_keeps_unique_fd_conversions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            fastboot = port / 'platform-tools/fastboot.cmake'
+            fastboot.parent.mkdir(parents=True)
+            fastboot.write_text('target_compile_definitions(fastboot PRIVATE\n'
+                                '    -DANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION\n'
+                                '    -D_GNU_SOURCE\n)\n')
+            adapt_fastboot_fd_compat(port)
+            text = fastboot.read_text()
+            self.assertNotIn('ANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION', text)
+            self.assertIn('-D_GNU_SOURCE', text)
+
+    def test_adb_usb_lifecycle_dispatch_is_added_once_when_source_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            cmake = port / 'platform-tools/adb.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_executable(adb main.cpp)\n')
+            source = port / 'src/adb/client/usb_dispatch.cpp'
+            source.parent.mkdir(parents=True)
+            source.write_text('// AOSP dispatcher implementation\n')
+            self.assertTrue(adapt_adb_usb_dispatch(port))
+            self.assertFalse(adapt_adb_usb_dispatch(port))
+            self.assertEqual(cmake.read_text().count('${SRC}/adb/client/usb_dispatch.cpp'), 1)
+
     def test_libbase_build_includes_selected_log_adapter(self):
         with tempfile.TemporaryDirectory() as directory:
             port = Path(directory)
@@ -439,6 +468,7 @@ class PackagerTest(unittest.TestCase):
             path = src / 'libbase/cmsg.cpp'
             path.parent.mkdir(parents=True)
             path.write_text('#include <sys/user.h>\nif (size >= PAGE_SIZE) {}\n')
+            path.write_text(path.read_text() + 'auto page = sysconf(_SC_getpagesize());\n')
             properties = src / 'logging/liblog/properties.cpp'
             properties.parent.mkdir(parents=True)
             properties.write_text('#include <sys/user.h>\nif (size >= PAGE_SIZE) {}\n')
@@ -447,7 +477,24 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('#include <unistd.h>', text)
             self.assertIn('size >= getpagesize()', text)
             self.assertNotIn('PAGE_SIZE', text)
+            self.assertIn('auto page = getpagesize();', text)
+            self.assertNotIn('_SC_getpagesize', text)
             self.assertIn('size >= getpagesize()', properties.read_text())
+
+    def test_bundled_liblog_api_is_visible_at_android_28_minimum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            header = src / 'logging/liblog/include/android/log.h'
+            header.parent.mkdir(parents=True)
+            header.write_text('#if !defined(__ANDROID__) || __ANDROID_API__ >= 30\n'
+                              'void __android_log_set_logger(void);\n'
+                              'void __android_log_set_default_tag(const char* tag) ;\n#endif\n\n'
+                              '#ifdef __cplusplus\n')
+            self.assertTrue(adapt_bundled_liblog_api(src))
+            text = header.read_text()
+            self.assertNotIn('__ANDROID_API__ >= 30', text)
+            self.assertIn('void __android_log_set_logger(void);', text)
+            self.assertIn('#ifdef __cplusplus', text)
 
     def test_log_read_keeps_unused_attribute_visible_to_bionic_fortify(self):
         with tempfile.TemporaryDirectory() as directory:

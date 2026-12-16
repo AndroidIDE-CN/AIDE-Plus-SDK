@@ -276,9 +276,11 @@ def compat(src):
     # system APEX API floor is not the API floor of those local definitions.
     for library in ('pairing_connection', 'pairing_auth'):
         edit(f'adb/{library}/include/adb/pairing/{library}.h', '__INTRODUCED_IN(30)', '')
+    adapt_bundled_pairing_api(src)
     edit('libbase/include/android-base/unique_fd.h', '#if defined(__BIONIC__)\n',
          '#if defined(__BIONIC__) && __ANDROID_API__ >= 29\n')
     adapt_cmsg_page_size(src)
+    adapt_bundled_liblog_api(src)
     adapt_log_read_unused(src)
     edit('core/libcutils/native_handle.cpp', '#if !defined(__BIONIC__)\n',
          '#if !defined(__BIONIC__) || __ANDROID_API__ < 29\n')
@@ -528,10 +530,7 @@ def adapt_legacy_adb(port):
             cmake.write_text(text.replace(source, replacement))
     # Android 10 fastboot passes unique_fd to the int-based ZIP/POSIX APIs.
     # Its Android.bp does not opt out of that implicit conversion.
-    fastboot = port / 'platform-tools/fastboot.cmake'
-    if fastboot.is_file():
-        text = fastboot.read_text()
-        fastboot.write_text(text.replace('    -DANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION\n', ''))
+    adapt_fastboot_fd_compat(port)
     adb = port / 'platform-tools/adb.cmake'
     if adb.is_file():
         text = adb.read_text()
@@ -539,7 +538,7 @@ def adapt_legacy_adb(port):
             include = f'target_include_directories({target} PRIVATE ${{SRC}}/core/libutils/include)\n'
             if include not in text:
                 text += include
-        for relative in ('transport_local.cpp', 'transport_usb.cpp', 'client/usb_dispatch.cpp'):
+        for relative in ('transport_local.cpp', 'transport_usb.cpp'):
             unit = '${SRC}/adb/' + relative
             if (port / 'src/adb' / relative).is_file() and unit not in text:
                 text += f'target_sources(libadb PRIVATE {unit})\n'
@@ -547,13 +546,30 @@ def adapt_legacy_adb(port):
         if definition not in text:
             text += definition
         adb.write_text(text, encoding='utf-8', newline='\n')
-    # These legacy ZIP record types rely on C++17 aggregate initialization.
-    zip_cmake = port / 'lib/libziparchive.cmake'
-    if zip_cmake.is_file():
-        text = zip_cmake.read_text()
-        rule = '\nset_target_properties(libziparchive PROPERTIES CXX_STANDARD 17)\n'
-        if rule not in text:
-            zip_cmake.write_text(text + rule)
+    adapt_adb_usb_dispatch(port)
+def adapt_fastboot_fd_compat(port):
+    """Keep the old fastboot int-based file APIs compatible with unique_fd."""
+    path = Path(port) / 'platform-tools/fastboot.cmake'
+    if path.is_file():
+        text = path.read_text(encoding='utf-8')
+        text = text.replace('    -DANDROID_BASE_UNIQUE_FD_DISABLE_IMPLICIT_CONVERSION\n', '')
+        path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def adapt_adb_usb_dispatch(port):
+    """Compile ADB's USB lifecycle dispatcher when present in the selected AOSP tag."""
+    port = Path(port)
+    cmake = port / 'platform-tools/adb.cmake'
+    source = port / 'src/adb/client/usb_dispatch.cpp'
+    unit = '${SRC}/adb/client/usb_dispatch.cpp'
+    if not cmake.is_file() or not source.is_file():
+        return False
+    text = cmake.read_text(encoding='utf-8')
+    if unit in text:
+        return False
+    cmake.write_text(text + f'\ntarget_sources(libadb PRIVATE {unit})\n',
+                     encoding='utf-8', newline='\n')
+    return True
 
 
 def adapt_legacy_boringssl(port, src):
@@ -618,7 +634,7 @@ def adapt_libusb_poll_posix(port):
 
 
 def adapt_cmsg_page_size(src):
-    """Use runtime page size where old Bionic headers lack PAGE_SIZE."""
+    """Use runtime page size where old Bionic headers lack page-size constants."""
     src = Path(src)
     for relative in ('libbase/cmsg.cpp', 'logging/liblog/properties.cpp'):
         path = src / relative
@@ -626,7 +642,42 @@ def adapt_cmsg_page_size(src):
             text = path.read_text()
             text = text.replace('#include <sys/user.h>', '#include <unistd.h>')
             text = text.replace('PAGE_SIZE', 'getpagesize()')
+            text = text.replace('sysconf(_SC_getpagesize())', 'getpagesize()')
             path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def adapt_bundled_liblog_api(src):
+    """Expose newer liblog declarations for tools linking the bundled implementation."""
+    path = Path(src) / 'logging/liblog/include/android/log.h'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    guard = '#if !defined(__ANDROID__) || __ANDROID_API__ >= 30\n'
+    footer = ('void __android_log_set_default_tag(const char* tag) ;\n#endif\n\n'
+              '#ifdef __cplusplus')
+    if guard not in text or footer not in text:
+        return False
+    text = text.replace(guard, '', 1).replace(footer,
+            'void __android_log_set_default_tag(const char* tag) ;\n\n#ifdef __cplusplus', 1)
+    path.write_text(text, encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_bundled_pairing_api(src):
+    """Expose pairing declarations supplied by the bundled local implementation."""
+    src = Path(src)
+    changed = False
+    condition = '#if !defined(__ANDROID__) || __ANDROID_API__ >= 30\n'
+    footer = '#endif  //!__ANDROID__ || __ANDROID_API__ >= 30\n__END_DECLS'
+    for library in ('pairing_connection', 'pairing_auth'):
+        root = src / f'adb/{library}/include'
+        for header in root.rglob('*.h'):
+            text = header.read_text(encoding='utf-8')
+            updated = text.replace(condition, '', 1).replace(footer, '__END_DECLS', 1)
+            if updated != text:
+                header.write_text(updated, encoding='utf-8', newline='\n')
+                changed = True
+    return changed
 
 
 def adapt_log_read_unused(src):
@@ -890,6 +941,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         adapt_legacy_adb(port)
     adapt_legacy_ziparchive(port, major)
     adapt_legacy_jsoncpp(port, major)
+    if kind == 'platform-tools' and 30 <= major <= 32:
+        adapt_adb_usb_dispatch(port)
+        adapt_fastboot_fd_compat(port)
     adapt_libbase_log_symbols(port)
     adapt_libusb_poll_posix(port)
     if not (src / 'zstd').exists():
