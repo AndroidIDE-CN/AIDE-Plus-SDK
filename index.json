@@ -1652,6 +1652,44 @@
       "companions": []
     },
     {
+      "id": "platform-tools-32.0.0",
+      "kind": "platform-tools",
+      "version": "32.0.0",
+      "label": "Platform Tools 32.0.0",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-32.0.0/platform-tools-32.0.0-aarch64-linux-android.tar.xz",
+      "sha256": "d96b65a3a915117b45113a4f74e1810ce749e81afdf78dbeb361a3536aa556dd",
+      "size": 16549900,
+      "archiveRoot": "platform-tools-32.0.0",
+      "minApi": 28,
+      "expandedSize": 93365811,
+      "prerelease": false,
+      "source": "原生工具由 platform-tools-32.0.0 构建（AOSP 模板 32.0.0）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "platform-tools-32.0.0",
+        "template": "32.0.0",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-32.0.0/sources-lock-platform-tools-32.0.0.json",
+          "sha256": "910837abda1891f6096629e3cfd9b21364bc4bd6f9470b99f53f9f7b35fe1a59"
+        }
+      },
+      "build": {
+        "packager": "048af349fb4a02dc988bbfbe435c3690ef6a2ec1",
+        "date": "2026-12-16"
+      },
+      "companions": []
+    },
+    {
       "id": "platform-tools-31.0.3",
       "kind": "platform-tools",
       "version": "31.0.3",
