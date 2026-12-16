@@ -467,6 +467,49 @@
       ]
     },
     {
+      "id": "build-tools-30.0.2",
+      "kind": "build-tools",
+      "version": "30.0.2",
+      "label": "Build Tools 30.0.2",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-30.0.2/build-tools-30.0.2-aarch64-linux-android.tar.xz",
+      "sha256": "dab019bbba8baf009100b92bb23160a6730544a37ae61ea0b232d0f096ee8ea3",
+      "size": 27409436,
+      "archiveRoot": "build-tools-30.0.2",
+      "minApi": 28,
+      "expandedSize": 134434512,
+      "prerelease": false,
+      "source": "原生工具由 android-11.0.0_r23 构建（AOSP 模板 30.0.2），Java 来自 Google 30.0.2；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "android-11.0.0_r23",
+        "template": "30.0.2",
+        "native": [
+          "aapt",
+          "aapt2",
+          "aidl",
+          "dexdump",
+          "split-select",
+          "zipalign"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/build-tools-30.0.2/sources-lock-build-tools-30.0.2.json",
+          "sha256": "bae5ccb7d2e075488a7d03e29215c14c40fd6162a48892286c02312d77e8dc3e"
+        },
+        "googleJava": {
+          "url": "https://dl.google.com/android/repository/build-tools_r30.0.2-linux.zip",
+          "sha1": "363632ff8f7a198bf9fa94e3b9e0db6927bf373d",
+          "size": 52664453
+        }
+      },
+      "build": {
+        "packager": "4fe80d7cee803508da22097bc35640b5dbb822f3",
+        "date": "2026-12-16"
+      },
+      "companions": [
+        "platform-tools-37.0.3"
+      ]
+    },
+    {
       "id": "build-tools-25.0.3",
       "kind": "build-tools",
       "version": "25.0.3",
