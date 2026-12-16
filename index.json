@@ -435,7 +435,7 @@
       "minApi": 28,
       "expandedSize": 134954464,
       "prerelease": false,
-      "source": "原生工具由 android-11.0.0_r48 构建（AOSP 模板 30.0.3），Java 来自 Google 30.0.3；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "source": "原生工具由 android-11.0.0_r48 构建（AOSP 模板 30.0.3），Java 来自 Google 30.0.3",
       "upstream": {
         "url": "https://android.googlesource.com/platform/manifest",
         "tag": "android-11.0.0_r48",
@@ -463,7 +463,7 @@
         "date": "2026-12-16"
       },
       "companions": [
-        "platform-tools-37.0.3"
+        "platform-tools-30.0.5"
       ]
     },
     {
@@ -478,7 +478,7 @@
       "minApi": 28,
       "expandedSize": 134434512,
       "prerelease": false,
-      "source": "原生工具由 android-11.0.0_r23 构建（AOSP 模板 30.0.2），Java 来自 Google 30.0.2；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "source": "原生工具由 android-11.0.0_r23 构建（AOSP 模板 30.0.2），Java 来自 Google 30.0.2",
       "upstream": {
         "url": "https://android.googlesource.com/platform/manifest",
         "tag": "android-11.0.0_r23",
@@ -506,7 +506,7 @@
         "date": "2026-12-16"
       },
       "companions": [
-        "platform-tools-37.0.3"
+        "platform-tools-30.0.5"
       ]
     },
     {
@@ -521,7 +521,7 @@
       "minApi": 28,
       "expandedSize": 134433742,
       "prerelease": false,
-      "source": "原生工具由 android-11.0.0_r25 构建（AOSP 模板 30.0.1），Java 来自 Google 30.0.1；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "source": "原生工具由 android-11.0.0_r25 构建（AOSP 模板 30.0.1），Java 来自 Google 30.0.1",
       "upstream": {
         "url": "https://android.googlesource.com/platform/manifest",
         "tag": "android-11.0.0_r25",
@@ -549,7 +549,7 @@
         "date": "2026-12-16"
       },
       "companions": [
-        "platform-tools-37.0.3"
+        "platform-tools-30.0.5"
       ]
     },
     {
@@ -564,7 +564,7 @@
       "minApi": 28,
       "expandedSize": 152745830,
       "prerelease": false,
-      "source": "原生工具由 android-11.0.0_r25 构建（AOSP 模板 30.0.1），Java 来自 Google 30.0.0；没有同大版本已发布 platform-tools，配套使用已发布的最新稳定版 platform-tools-37.0.3",
+      "source": "原生工具由 android-11.0.0_r25 构建（AOSP 模板 30.0.1），Java 来自 Google 30.0.0",
       "upstream": {
         "url": "https://android.googlesource.com/platform/manifest",
         "tag": "android-11.0.0_r25",
@@ -592,7 +592,7 @@
         "date": "2026-12-16"
       },
       "companions": [
-        "platform-tools-37.0.3"
+        "platform-tools-30.0.5"
       ]
     },
     {
@@ -1648,6 +1648,44 @@
       "build": {
         "packager": "41d583d58d206898edaacbfbfec2bbbefb2e4562",
         "date": "2026-12-15"
+      },
+      "companions": []
+    },
+    {
+      "id": "platform-tools-30.0.5",
+      "kind": "platform-tools",
+      "version": "30.0.5",
+      "label": "Platform Tools 30.0.5",
+      "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-30.0.5/platform-tools-30.0.5-aarch64-linux-android.tar.xz",
+      "sha256": "eab8e9ed1c6d886355d3fc636b3576cd9910b551af20a8cf60f403b66cb2a06b",
+      "size": 13709376,
+      "archiveRoot": "platform-tools-30.0.5",
+      "minApi": 28,
+      "expandedSize": 75761178,
+      "prerelease": false,
+      "source": "原生工具由 platform-tools-30.0.5 构建（AOSP 模板 30.0.5）",
+      "upstream": {
+        "url": "https://android.googlesource.com/platform/manifest",
+        "tag": "platform-tools-30.0.5",
+        "template": "30.0.5",
+        "native": [
+          "adb",
+          "fastboot",
+          "sqlite3",
+          "etc1tool",
+          "hprof-conv",
+          "mke2fs",
+          "make_f2fs",
+          "make_f2fs_casefold"
+        ],
+        "sourceLock": {
+          "url": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/releases/download/platform-tools-30.0.5/sources-lock-platform-tools-30.0.5.json",
+          "sha256": "3a3ef6dc90e645747ae8b0f0027e4205c4d68be0809f206782dc3e21dcb7eef8"
+        }
+      },
+      "build": {
+        "packager": "ee68baee98ca19b07f9639979f3cf46f553b7fc7",
+        "date": "2026-12-16"
       },
       "companions": []
     },
