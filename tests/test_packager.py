@@ -459,7 +459,7 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('const BN_ULONG a[8]', header.read_text())
             for path in (src / 'boringssl/src/CMakeLists.txt', port / 'CMakeLists.txt'):
                 text = path.read_text()
-                self.assertIn('foreach(t crypto ssl fipsmodule)', text)
+                self.assertIn('foreach(t crypto ssl x509 fipsmodule)', text)
                 self.assertIn('-Wno-error=array-parameter', text)
 
     def test_cmsg_uses_runtime_page_size_for_old_bionic(self):

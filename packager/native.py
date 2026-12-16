@@ -171,6 +171,9 @@ def sources(work, port, kind, tag, pin, api):
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
+        if api <= 27:
+            records.append({'path': 'src/safe-iop',
+                            'url': 'https://android.googlesource.com/platform/external/safe-iop'})
     android_tag = ANDROID.fullmatch(tag)
     if android_tag and int(android_tag[1]) < 11:
         # Incremental delivery entered the AOSP tree in Android 11. Older
@@ -384,6 +387,64 @@ def adapt_aapt2_sources(src, cmake_file):
     return missing
 
 
+def adapt_aapt2_locale_case_collision(src):
+    """Avoid Locale.h shadowing <locale.h> on case-insensitive workspaces."""
+    directory = Path(src) / 'base/tools/aapt2'
+    header = directory / 'Locale.h'
+    lowercase = directory / 'locale.h'
+    renamed = directory / 'AaptLocale.h'
+    if not header.is_file() or not lowercase.exists():
+        return
+    if not renamed.exists():
+        header.rename(renamed)
+    for path in directory.rglob('*'):
+        if path.suffix not in ('.h', '.cc', '.cpp') or not path.is_file():
+            continue
+        text = path.read_text(encoding='utf-8')
+        changed = text.replace('"Locale.h"', '"AaptLocale.h"')
+        if changed != text:
+            path.write_text(changed, encoding='utf-8', newline='\n')
+
+
+def adapt_aidl_cmake(port, src):
+    """Match the AIDL executable source list and includes to AOSP Android.bp."""
+    cmake = Path(port) / 'build-tools/aidl.cmake'
+    src = Path(src)
+    if not cmake.is_file():
+        return
+    text = cmake.read_text(encoding='utf-8')
+    source = '$' + '{SRC}/aidl/main_java.cpp'
+    if (src / 'aidl/main_java.cpp').is_file() and source not in text:
+        anchor = '$' + '{SRC}/aidl/aidl.cpp'
+        require(anchor in text, 'aidl.cmake has no AIDL source insertion point')
+        text = text.replace(anchor, anchor + '\n    ' + source, 1)
+    bp_path = src / 'aidl/Android.bp'
+    if bp_path.is_file():
+        bp = bp_path.read_text(encoding='utf-8')
+        module = re.search(r'(?ms)name:\s*"libaidl-common",(.*?)(?=^\})', bp)
+        source_list = re.search(r'(?s)\bsrcs:\s*\[(.*?)\]', module[1]) if module else None
+        names = re.findall(r'"([^"\n]+\.(?:cc|cpp))"', source_list[1]) if source_list else []
+        if (src / 'aidl/main_java.cpp').is_file():
+            names.append('main_java.cpp')
+        paths = ['$' + '{SRC}/aidl/' + name for name in names
+                 if (src / 'aidl' / name).is_file()]
+        missing = [path for path in paths if path not in text]
+        if missing:
+            text += '\ntarget_sources(aidl PRIVATE\n'
+            text += ''.join('    ' + path + '\n' for path in missing) + ')\n'
+    include = '$' + '{SRC}/aidl'
+    anchor = 'target_include_directories(aidl PRIVATE'
+    start = text.find(anchor)
+    end = text.find(')', start) if start >= 0 else -1
+    if start >= 0 and end >= 0 and include not in text[start:end]:
+        text = text.replace(anchor, anchor + '\n    ' + include, 1)
+    # The CMake port links gmock into aidl, although Android.bp only links it
+    # into the test binary. The standalone executable has no gmock symbols.
+    if 'target_link_libraries(aidl' in text:
+        text = ''.join(line for line in text.splitlines(True) if line.strip() != 'gmock')
+    cmake.write_text(text, encoding='utf-8', newline='\n')
+
+
 def prune_missing_port_sources(port):
     """Drop optional CMake sources absent from the selected AOSP release tag.
 
@@ -580,17 +641,21 @@ def adapt_legacy_boringssl(port, src):
         boring /= 'src'
     rules = (
         (boring / 'CMakeLists.txt',
-         '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
+        '\nforeach(t crypto ssl x509 fipsmodule)\nif(TARGET ${t})\n'
          'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
          '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n'),
         (port / 'CMakeLists.txt',
-         '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
+        '\nforeach(t crypto ssl x509 fipsmodule)\nif(TARGET ${t})\n'
          'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
          'endif()\nendforeach()\n'),
     )
     for path, rule in rules:
         text = path.read_text()
-        if 'foreach(t crypto ssl fipsmodule)' not in text:
+        old = 'foreach(t crypto ssl fipsmodule)'
+        new = 'foreach(t crypto ssl x509 fipsmodule)'
+        if old in text:
+            path.write_text(text.replace(old, new))
+        elif new not in text:
             path.write_text(text + rule)
     header = boring / 'crypto/fipsmodule/bn/internal.h'
     implementation = boring / 'crypto/fipsmodule/bn/generic.c'
@@ -601,6 +666,16 @@ def adapt_legacy_boringssl(port, src):
             text = header.read_text(encoding='utf-8')
             header.write_text(text.replace(declaration, definition + ';'),
                               encoding='utf-8', newline='\n')
+    selinux = port / 'lib/libselinux.cmake'
+    if selinux.is_file():
+        text = selinux.read_text()
+        boring_headers = next((rel for rel in ('boringssl/src/include', 'boringssl/include')
+                               if (src / rel / 'openssl/sha.h').is_file()), None)
+        if boring_headers:
+            include = '${SRC}/' + boring_headers
+            anchor = '    ${SRC}/selinux/libselinux/include'
+            if include not in text and anchor in text:
+                selinux.write_text(text.replace(anchor, anchor + chr(10) + '    ' + include, 1))
 
 
 def adapt_libbase_log_symbols(port):
@@ -962,6 +1037,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
     adapt_dependency_layout(port, include_compression=kind != 'build-tools')
     if kind == 'build-tools':
         adapt_expat_static_link(src, major)
+        from .legacy_port import adapt_png_neon
+        adapt_png_neon(port)
+        adapt_aidl_cmake(port, src)
     if major <= 33 and kind == 'build-tools':
         # ART predates C++20, while incfs uses C++20. Keep the dialect scoped
         # to the four ART targets rather than changing unrelated libraries.
@@ -1030,6 +1108,7 @@ def adapt_port(port, kind, version, omitted_projects=()):
         # tree and make sure the port actually compiles it.
         adapt_aapt2_flag_remover(src, port / 'build-tools/aapt2.cmake')
     if 'aapt2' in TOOLS[kind] and (src / 'base/tools/aapt2/Android.bp').is_file():
+        adapt_aapt2_locale_case_collision(src)
         added = adapt_aapt2_sources(src, port / 'build-tools/aapt2.cmake')
         if added:
             print('Added AOSP aapt2 library sources absent from CMake port:', ', '.join(added), flush=True)
@@ -1115,6 +1194,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         if number.is_file():
             replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
                     f'soong_build_number[128] = "{version}"')
+    if kind == 'build-tools' and major <= 27:
+        from .legacy_port import adapt_pre28_build_tools
+        adapt_pre28_build_tools(port, omit_cmake_target)
     missing = prune_missing_port_sources(port)
     if missing:
         print('Omitted sources absent from selected AOSP tag:', ', '.join(
@@ -1202,8 +1284,9 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
+        '-DCMAKE_ASM_FLAGS=-march=armv8-a+crypto',
         f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static', '-DBUILD_SHARED_LIBS=OFF',
-        '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF',
+        '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF', '-DAWK=',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
         '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', *expat_options, '-DPCRE2_BUILD_TESTS=OFF',
