@@ -838,7 +838,7 @@ def adapt_legacy_ziparchive(port, major):
     if not path.is_file():
         return False
     text = path.read_text(encoding='utf-8')
-    standard = 20 if major == 32 else 17
+    standard = 20 if major >= 31 else 17
     rule = f'set_target_properties(libziparchive PROPERTIES CXX_STANDARD {standard})'
     for previous in (17, 20):
         old_rule = f'set_target_properties(libziparchive PROPERTIES CXX_STANDARD {previous})'

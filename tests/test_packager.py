@@ -577,16 +577,19 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('CXX_STANDARD 17', cmake.read_text())
             self.assertFalse(adapt_legacy_ziparchive(directory, 33))
 
-    def test_api32_ziparchive_uses_cpp20_for_std_span(self):
+    def test_api31_and_32_ziparchive_use_cpp20_for_std_span(self):
         with tempfile.TemporaryDirectory() as directory:
-            cmake = Path(directory) / 'lib/libziparchive.cmake'
-            cmake.parent.mkdir(parents=True)
-            cmake.write_text('add_library(libziparchive STATIC zip_archive.cc)\n')
-            self.assertTrue(adapt_legacy_ziparchive(directory, 32))
-            self.assertFalse(adapt_legacy_ziparchive(directory, 32))
-            text = cmake.read_text()
-            self.assertIn('CXX_STANDARD 20', text)
-            self.assertNotIn('CXX_STANDARD 17', text)
+            root = Path(directory)
+            for major in (31, 32):
+                port = root / str(major)
+                cmake = port / 'lib/libziparchive.cmake'
+                cmake.parent.mkdir(parents=True)
+                cmake.write_text('add_library(libziparchive STATIC zip_archive.cc)\n')
+                self.assertTrue(adapt_legacy_ziparchive(port, major))
+                self.assertFalse(adapt_legacy_ziparchive(port, major))
+                text = cmake.read_text()
+                self.assertIn('CXX_STANDARD 20', text)
+                self.assertNotIn('CXX_STANDARD 17', text)
 
     def test_legacy_jsoncpp_link_name_matches_checked_out_target(self):
         with tempfile.TemporaryDirectory() as directory:
