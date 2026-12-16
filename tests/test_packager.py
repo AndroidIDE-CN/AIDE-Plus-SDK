@@ -420,8 +420,14 @@ class PackagerTest(unittest.TestCase):
             src = port / 'src'
             (src / 'boringssl/src').mkdir(parents=True)
             (src / 'boringssl/src/CMakeLists.txt').write_text('add_subdirectory(crypto)\n')
+            header = src / 'boringssl/src/crypto/fipsmodule/bn/internal.h'
+            header.parent.mkdir(parents=True)
+            header.write_text('void bn_sqr_comba8(BN_ULONG r[16], const BN_ULONG a[4]);\n')
+            (header.parent / 'generic.c').write_text(
+                'void bn_sqr_comba8(BN_ULONG r[16], const BN_ULONG a[8]) {}\n')
             (port / 'CMakeLists.txt').write_text('add_subdirectory(src/boringssl/src EXCLUDE_FROM_ALL)\n')
             adapt_legacy_boringssl(port, src)
+            self.assertIn('const BN_ULONG a[8]', header.read_text())
             for path in (src / 'boringssl/src/CMakeLists.txt', port / 'CMakeLists.txt'):
                 text = path.read_text()
                 self.assertIn('foreach(t crypto ssl fipsmodule)', text)

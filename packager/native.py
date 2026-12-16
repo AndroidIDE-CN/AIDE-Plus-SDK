@@ -207,6 +207,25 @@ def sources(work, port, kind, tag, pin, api):
         destination.symlink_to(source, target_is_directory=True)
         projects[target] = {'url': projects[origin]['url'], 'commit': projects[origin]['commit'],
                             'tag': projects[origin]['tag'], 'path': origin + '/' + subdir}
+    if kind == 'platform-tools':
+        # Older platform-tools manifests may resolve mkbootimg through the
+        # monolithic system/core tree, which no longer contains bootimg.h.
+        # Fastboot needs the standalone AOSP project with its public header.
+        header = port / 'src/mkbootimg/include/bootimg/bootimg.h'
+        if not header.is_file():
+            url = 'https://android.googlesource.com/platform/system/tools/mkbootimg'
+            refs = subprocess.check_output(['git', 'ls-remote', '--tags', '--refs', url],
+                                            text=True)
+            available = {line.split('refs/tags/', 1)[1] for line in refs.splitlines()
+                         if 'refs/tags/' in line}
+            selected = nearest_project_tag(tag, available, levels)
+            require(selected in available, f'mkbootimg: no source tag compatible with {tag}')
+            destination = port / 'src/mkbootimg'
+            if destination.is_symlink():
+                destination.unlink()
+            commit = fetch(url, destination, 'refs/tags/' + selected)
+            require(header.is_file(), f'mkbootimg {selected} has no include/bootimg/bootimg.h')
+            projects['src/mkbootimg'] = {'url': url, 'commit': commit, 'tag': selected}
     return projects
 
 
@@ -546,17 +565,26 @@ def adapt_legacy_boringssl(port, src):
     rules = (
         (boring / 'CMakeLists.txt',
          '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
-         'target_compile_options(${t} PRIVATE -Wno-error -Wno-array-parameter -Wno-error=array-parameter '
+         'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
          '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n'),
         (port / 'CMakeLists.txt',
          '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
-         'target_compile_options(${t} PRIVATE -Wno-array-parameter -Wno-error=array-parameter)\n'
+         'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
          'endif()\nendforeach()\n'),
     )
     for path, rule in rules:
         text = path.read_text()
         if 'foreach(t crypto ssl fipsmodule)' not in text:
             path.write_text(text + rule)
+    header = boring / 'crypto/fipsmodule/bn/internal.h'
+    implementation = boring / 'crypto/fipsmodule/bn/generic.c'
+    if header.is_file() and implementation.is_file():
+        declaration = 'void bn_sqr_comba8(BN_ULONG r[16], const BN_ULONG a[4]);'
+        definition = 'void bn_sqr_comba8(BN_ULONG r[16], const BN_ULONG a[8])'
+        if definition in implementation.read_text(encoding='utf-8'):
+            text = header.read_text(encoding='utf-8')
+            header.write_text(text.replace(declaration, definition + ';'),
+                              encoding='utf-8', newline='\n')
 
 
 def adapt_libbase_log_symbols(port):
