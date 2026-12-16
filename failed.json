@@ -112,10 +112,10 @@
     "manual": true
   },
   "build-tools-31.0.0": {
-    "attempts": 10,
-    "date": "2026-12-16T15:31:09.425629+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49832445235/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/art/libdexfile/dex/dex_file.cc:700:39: error: use of overloaded operator '<<' is ambiguous (with operand types 'basic_ostream<char, char_traits<char>>' and 'ValueType')",
+    "attempts": 11,
+    "date": "2026-12-16T16:12:09.178084+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49841607463/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/aidl/aidl_language_l.cpp:637:5: error: unknown type name 'YYSTYPE'",
     "manual": true
   },
   "build-tools-32.0.0": {
