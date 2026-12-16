@@ -252,7 +252,7 @@ def compat(src):
     # CombinedIterator returns a pair of references by value. libc++ swaps temporaries.
     edit('base/libs/androidfw/include/androidfw/CombinedIterator.h',
          'swap(RefPair& l, RefPair& r)', 'swap(RefPair l, RefPair r)')
-    edit('logging/liblog/include/android/log.h', '__INTRODUCED_IN(30)', '')
+    adapt_android_log_api(src)
     # The port builds these two APEX libraries into the host executable. The
     # system APEX API floor is not the API floor of those local definitions.
     for library in ('pairing_connection', 'pairing_auth'):
@@ -275,6 +275,7 @@ def compat(src):
             header.write_text('#include <functional>\n' + text)
     for api in (29, 30, 36):
         edit('core/libprocessgroup/cgrouprc/include/android/cgrouprc.h', f'__INTRODUCED_IN({api})', '')
+    adapt_cgroup_api(src)
     edit('art/libartbase/base/unix_file/fd_file.cc', '#if defined(__BIONIC__)\n',
          '#if defined(__BIONIC__) && __ANDROID_API__ >= 29\n')
     edit('art/libartbase/base/metrics/metrics.h', 'std::memory_order::memory_order_', 'std::memory_order_')
@@ -633,6 +634,173 @@ def patch_abseil_for_googletest(src):
     return True
 
 
+def patch_legacy_gmock_warnings(cmake, major):
+    """Keep old GoogleMock's deprecated-copy warning from becoming an error."""
+    if major > 32:
+        return False
+    path = Path(cmake)
+    text = path.read_text(encoding='utf-8')
+    marker = 'target_compile_options(gmock PRIVATE -Wno-error=deprecated-copy)'
+    if marker in text:
+        return False
+    path.write_text(text + '\nif(TARGET gmock)\n' + marker + '\nendif()\n',
+                    encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_android_log_api(src):
+    """Expose locally built Android 11 liblog declarations at the API 28 floor."""
+    path = Path(src) / 'logging/liblog/include/android/log.h'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    updated = text.replace('#if !defined(__ANDROID__) || __ANDROID_API__ >= 30',
+                           '#if !defined(__ANDROID__) || __ANDROID_API__ >= 28')
+    updated = updated.replace('__INTRODUCED_IN(30)', '')
+    if updated != text:
+        path.write_text(updated, encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_cgroup_api(src):
+    """Expose AOSP's locally built cgroup API at the package's API 28 floor."""
+    path = Path(src) / 'core/libprocessgroup/cgrouprc/include/android/cgrouprc.h'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    updated = text.replace('#if __ANDROID_API__ >= __ANDROID_API_Q__', '#if __ANDROID_API__ >= 28')
+    updated = updated.replace('#if __ANDROID_API__ >= __ANDROID_API_R__', '#if __ANDROID_API__ >= 28')
+    if updated != text:
+        path.write_text(updated, encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_legacy_ziparchive(port, major):
+    """Compile old ZIP record structs as C++17 aggregates with modern CMake ports."""
+    if major > 32:
+        return False
+    path = Path(port) / 'lib/libziparchive.cmake'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    rule = 'set_target_properties(libziparchive PROPERTIES CXX_STANDARD 17)'
+    if rule not in text:
+        path.write_text(text + '\n' + rule + '\n', encoding='utf-8', newline='\n')
+        return True
+    return False
+
+
+def adapt_legacy_jsoncpp(port, major):
+    """Link old build definitions to the jsoncpp_lib target provided by AOSP."""
+    if major > 32:
+        return False
+    changed = False
+    for directory in ('build-tools', 'platform-tools'):
+        for path in (Path(port) / directory).glob('*.cmake'):
+            text = path.read_text(encoding='utf-8')
+            updated = text.replace('jsoncpp_static', 'jsoncpp_lib')
+            if updated != text:
+                path.write_text(updated, encoding='utf-8', newline='\n')
+                changed = True
+    return changed
+
+
+def adapt_aidl_generated_headers(port, major):
+    """Add the source include path for Android 11+ generated AIDL parser headers."""
+    if major > 32:
+        return False
+    path = Path(port) / 'build-tools/CMakeLists.txt'
+    text = path.read_text(encoding='utf-8')
+    rule = 'target_include_directories(aidl PRIVATE $' + '{SRC}/aidl)'
+    if rule in text:
+        return False
+    path.write_text(text + '\n' + rule + '\n', encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_aidl_flex_types(src):
+    """Bridge Bison's C++ parser types to the C-style Flex scanner interface."""
+    path = Path(src) / 'aidl/aidl_language_y-module.h'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    marker = '#define YYSTYPE yy::parser::semantic_type'
+    if marker in text:
+        return False
+    text = text.replace('#include <aidl_language_y.h>\n',
+                        '#include <aidl_language_y.h>\n'
+                        '#define YYSTYPE yy::parser::semantic_type\n'
+                        '#define YYLTYPE yy::parser::location_type\n')
+    path.write_text(text, encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_aidl_sources(port):
+    """Add C++ units required by the selected AOSP libaidl-common library."""
+    port = Path(port)
+    bp = port / 'src/aidl/Android.bp'
+    if not bp.is_file():
+        return []
+    text = bp.read_text(encoding='utf-8')
+    block = re.search(r'(?s)name:\s*"libaidl-common"(.*?)(?=\n\})', text)
+    if not block:
+        return []
+    source_list = re.search(r'(?s)srcs:\s*\[(.*?)\]', block[1])
+    if not source_list:
+        return []
+    expected = re.findall(r'"([^"\n]+\.cpp)"', source_list[1])
+    cmake = port / 'build-tools/aidl.cmake'
+    configured = cmake.read_text(encoding='utf-8')
+    missing = [name for name in expected if ('/' + name) not in configured and
+               (port / 'src/aidl' / name).is_file()]
+    if missing:
+        cmake.write_text(configured + '\ntarget_sources(aidl PRIVATE\n' +
+                         ''.join('    $' + '{SRC}/aidl/' + name + '\n' for name in missing) + ')\n',
+                         encoding='utf-8', newline='\n')
+    return missing
+
+
+def adapt_expat_static_link(src, major):
+    """Build the older Expat port statically instead of shipping libexpat.so."""
+    if major > 34:
+        return False
+    path = Path(src) / 'expat/CMakeLists.txt'
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding='utf-8')
+    old = 'option(EXPAT_SHARED_LIBS "build a shared expat library" ON)'
+    new = 'option(EXPAT_SHARED_LIBS "build a shared expat library" OFF)'
+    if old in text:
+        path.write_text(text.replace(old, new, 1), encoding='utf-8', newline='\n')
+        return True
+    return False
+
+
+def needs_dex_file_stream_patch(src):
+    """Avoid adding a port fallback when the selected ART tag already defines it."""
+    path = Path(src) / 'art/libdexfile/dex/dex_file.cc'
+    if not path.is_file():
+        return True
+    text = path.read_text(encoding='utf-8')
+    signature = ('std::ostream& operator<<(std::ostream& os, const '
+                 'EncodedArrayValueIterator::ValueType&')
+    return signature not in text
+
+
+def adapt_dex_file_stream_patch(patch):
+    """Match the ART declaration's const-reference parameter in the port patch."""
+    path = Path(patch)
+    text = path.read_text(encoding='utf-8')
+    old = ('std::ostream& operator<<(std::ostream& os, '
+           'EncodedArrayValueIterator::ValueType rhs) {')
+    new = ('std::ostream& operator<<(std::ostream& os, const '
+           'EncodedArrayValueIterator::ValueType& rhs) {')
+    updated = text.replace(old, new)
+    if updated != text:
+        path.write_text(updated, encoding='utf-8', newline='\n')
+    return updated != text
+
+
 def adapt_host_protobuf(proto):
     """Patch older host protoc source/CMake gaps from the selected AOSP tree."""
     proto = Path(proto)
@@ -691,6 +859,8 @@ def adapt_port(port, kind, version, omitted_projects=()):
         # added to the modern CMake port. Its source implementation lives in
         # core/adb and core/libcrypto_utils instead.
         adapt_legacy_adb(port)
+    adapt_legacy_ziparchive(port, major)
+    adapt_legacy_jsoncpp(port, major)
     adapt_libbase_log_symbols(port)
     adapt_libusb_poll_posix(port)
     if not (src / 'zstd').exists():
@@ -707,12 +877,18 @@ def adapt_port(port, kind, version, omitted_projects=()):
         omit('build-tools/aapt.cmake', '/incfs')
         omit('build-tools/aapt2.cmake', '/incfs')
     adapt_dependency_layout(port, include_compression=kind != 'build-tools')
+    if kind == 'build-tools':
+        adapt_expat_static_link(src, major)
     if major <= 33 and kind == 'build-tools':
         # ART predates C++20, while incfs uses C++20. Keep the dialect scoped
         # to the four ART targets rather than changing unrelated libraries.
         with (port / 'build-tools/dexdump.cmake').open('a') as out:
             out.write('\nset_target_properties(libartbase libdexfile libartpalette dexdump '
                       'PROPERTIES CXX_STANDARD 17)\n')
+    if major <= 32 and kind == 'build-tools':
+        adapt_aidl_generated_headers(port, major)
+        adapt_aidl_flex_types(src)
+        adapt_aidl_sources(port)
     if major <= 32:
         adapt_legacy_boringssl(port, src)
     root_cmake = (port / 'CMakeLists.txt').read_text()
@@ -731,6 +907,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
     if 'googletest' not in omitted_projects:
         replace('CMakeLists.txt', 'add_subdirectory(src/googletest EXCLUDE_FROM_ALL)',
                 'if(NOT TARGET gtest)\n    add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\nendif()')
+        # Old GoogleMock enables -Werror itself. Clang 21 diagnoses its
+        # implicit copy constructor; scope the compatibility flag to gmock.
+        patch_legacy_gmock_warnings(port / 'CMakeLists.txt', major)
     if major >= 36:
         replace('build-tools/aapt2.cmake', 'set(INCLUDES',
                 'set(INCLUDES\n    ${SRC}/abseil-cpp\n    ${SRC}/protobuf/third_party/utf8_range')
@@ -906,6 +1085,10 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     for patch in sorted((port / 'patches').glob('*.patch')):
         if patch.name in ('instruction_set.h.patch', 'mem_map.cc.patch'):
             continue
+        if patch.name == 'dex_file.cc.patch' and not needs_dex_file_stream_patch(src):
+            continue
+        if patch.name == 'dex_file.cc.patch':
+            adapt_dex_file_stream_patch(patch)
         if patch.name == 'StringPiece.h.patch':
             text = patch.read_text(encoding='utf-8')
             text = text.replace('\ntemplate <typename TChar>\n inline typename BasicStringPiece<TChar>::const_iterator',
@@ -927,6 +1110,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         flags += ' -UHAVE_REALLOCARRAY'
     if int(version.split('.')[0]) <= 33:
         flags += ' -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_ENABLE_CXX20_REMOVED_TYPE_TRAITS'
+    expat_options = ('-DEXPAT_SHARED_LIBS=OFF',) if kind == 'build-tools' and major <= 34 else ()
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
@@ -934,7 +1118,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         '-Dprotobuf_BUILD_TESTS=OFF', '-Dprotobuf_BUILD_SHARED_LIBS=OFF', '-DPNG_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
         '-DEXPAT_BUILD_DOCS=OFF', '-DEXPAT_BUILD_TOOLS=OFF', '-DEXPAT_BUILD_TESTS=OFF',
-        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', '-DPCRE2_BUILD_TESTS=OFF',
+        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF', *expat_options, '-DPCRE2_BUILD_TESTS=OFF',
         '-DPCRE2_BUILD_PCRE2GREP=OFF', '-DLZ4_BUILD_CLI=OFF', '-DLZ4_BUILD_LEGACY_LZ4C=OFF',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1')
     run('cmake', '--build', build, '-j', jobs, '--target', *tools)

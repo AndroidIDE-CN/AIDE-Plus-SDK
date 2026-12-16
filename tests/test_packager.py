@@ -15,7 +15,12 @@ from packager.batch import plan, select_only
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources,
+from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_android_log_api,
+                             adapt_cgroup_api, adapt_legacy_jsoncpp, adapt_legacy_ziparchive,
+                             adapt_aidl_generated_headers, adapt_aidl_flex_types,
+                             adapt_aidl_sources,
+                             adapt_expat_static_link,
+                             adapt_dex_file_stream_patch, needs_dex_file_stream_patch,
                              adapt_legacy_android_mk_projects, adapt_dependency_layout,
                              adapt_cmsg_page_size, adapt_legacy_adb, adapt_legacy_boringssl,
                              adapt_libbase_log_symbols,
@@ -25,6 +30,7 @@ from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources,
                              omit_optional_project,
                              optional_project_reason,
                              patch_abseil_for_googletest,
+                             patch_legacy_gmock_warnings,
                              prune_build_tools_optional_libraries, prune_missing_port_sources,
                              replace_port_rule, selected_source_projects)
 from packager.upstream import get_official_package
@@ -463,6 +469,127 @@ class PackagerTest(unittest.TestCase):
             config.write_text('set(GTEST_ROOT /usr/src/googletest)\n')
             self.assertTrue(patch_abseil_for_googletest(src))
             self.assertIn('${CMAKE_SOURCE_DIR}/src/googletest', config.read_text())
+
+    def test_legacy_gmock_warning_compatibility_is_scoped_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / 'CMakeLists.txt'
+            cmake.write_text('add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\n')
+            self.assertTrue(patch_legacy_gmock_warnings(cmake, 30))
+            self.assertFalse(patch_legacy_gmock_warnings(cmake, 30))
+            text = cmake.read_text()
+            self.assertIn('if(TARGET gmock)', text)
+            self.assertIn('-Wno-error=deprecated-copy', text)
+            self.assertNotIn('target_compile_options(gtest', text)
+            self.assertFalse(patch_legacy_gmock_warnings(cmake, 33))
+
+    def test_android_11_log_api_declarations_follow_local_api_floor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            header = Path(directory) / 'logging/liblog/include/android/log.h'
+            header.parent.mkdir(parents=True)
+            header.write_text('#if !defined(__ANDROID__) || __ANDROID_API__ >= 30\n'
+                              'int foo(void) __INTRODUCED_IN(30);\n#endif\n')
+            self.assertTrue(adapt_android_log_api(directory))
+            text = header.read_text()
+            self.assertIn('__ANDROID_API__ >= 28', text)
+            self.assertNotIn('__INTRODUCED_IN(30)', text)
+
+    def test_android_11_cgroup_declarations_follow_local_api_floor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            header = Path(directory) / 'core/libprocessgroup/cgrouprc/include/android/cgrouprc.h'
+            header.parent.mkdir(parents=True)
+            header.write_text('#if __ANDROID_API__ >= __ANDROID_API_Q__\n'
+                              '#if __ANDROID_API__ >= __ANDROID_API_R__\n#endif\n#endif\n')
+            self.assertTrue(adapt_cgroup_api(directory))
+            text = header.read_text()
+            self.assertEqual(text.count('__ANDROID_API__ >= 28'), 2)
+
+    def test_old_ziparchive_is_scoped_to_cpp17(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / 'lib/libziparchive.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_library(libziparchive STATIC zip_archive.cc)\n')
+            self.assertTrue(adapt_legacy_ziparchive(directory, 30))
+            self.assertFalse(adapt_legacy_ziparchive(directory, 30))
+            self.assertIn('CXX_STANDARD 17', cmake.read_text())
+            self.assertFalse(adapt_legacy_ziparchive(directory, 33))
+
+    def test_legacy_jsoncpp_link_name_matches_checked_out_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / 'build-tools/aapt.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('target_link_libraries(aapt jsoncpp_static)\n')
+            self.assertTrue(adapt_legacy_jsoncpp(directory, 30))
+            self.assertFalse(adapt_legacy_jsoncpp(directory, 30))
+            self.assertIn('jsoncpp_lib', cmake.read_text())
+            self.assertFalse(adapt_legacy_jsoncpp(directory, 33))
+
+    def test_legacy_aidl_includes_generated_parser_header_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / 'build-tools/CMakeLists.txt'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_executable(aidl main.cpp)\n')
+            self.assertTrue(adapt_aidl_generated_headers(directory, 30))
+            self.assertFalse(adapt_aidl_generated_headers(directory, 30))
+            self.assertIn('$' + '{SRC}/aidl', cmake.read_text())
+            self.assertFalse(adapt_aidl_generated_headers(directory, 33))
+
+    def test_aidl_flex_scanner_uses_bison_cpp_types(self):
+        with tempfile.TemporaryDirectory() as directory:
+            header = Path(directory) / 'aidl/aidl_language_y-module.h'
+            header.parent.mkdir(parents=True)
+            header.write_text('#include <aidl_language_y.h>\n')
+            self.assertTrue(adapt_aidl_flex_types(directory))
+            self.assertFalse(adapt_aidl_flex_types(directory))
+            text = header.read_text()
+            self.assertIn('#define YYSTYPE yy::parser::semantic_type', text)
+            self.assertIn('#define YYLTYPE yy::parser::location_type', text)
+
+    def test_aidl_cmake_sources_follow_aosp_android_bp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            bp = port / 'src/aidl/Android.bp'
+            bp.parent.mkdir(parents=True)
+            bp.write_text('cc_library_static { name: "libaidl-common", srcs: [\n'
+                          '"main.cpp", "ast_cpp.cpp", "line_reader.cpp",\n] \n}\n')
+            (bp.parent / 'ast_cpp.cpp').touch()
+            (bp.parent / 'line_reader.cpp').touch()
+            cmake = port / 'build-tools/aidl.cmake'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('add_executable(aidl $' + '{SRC}/aidl/main.cpp)\n')
+            self.assertEqual(adapt_aidl_sources(port), ['ast_cpp.cpp', 'line_reader.cpp'])
+            self.assertEqual(adapt_aidl_sources(port), [])
+            result = cmake.read_text()
+            self.assertIn('$' + '{SRC}/aidl/ast_cpp.cpp', result)
+            self.assertIn('$' + '{SRC}/aidl/line_reader.cpp', result)
+
+    def test_legacy_expat_is_built_as_static_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / 'expat/CMakeLists.txt'
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text('option(EXPAT_SHARED_LIBS "build a shared expat library" ON)\n')
+            self.assertTrue(adapt_expat_static_link(directory, 30))
+            self.assertIn('EXPAT_SHARED_LIBS "build a shared expat library" OFF', cmake.read_text())
+            self.assertFalse(adapt_expat_static_link(directory, 30))
+            self.assertFalse(adapt_expat_static_link(directory, 35))
+
+    def test_art_stream_operator_patch_is_skipped_when_aosp_has_definition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'art/libdexfile/dex/dex_file.cc'
+            source.parent.mkdir(parents=True)
+            source.write_text('std::ostream& operator<<(std::ostream& os, '
+                              'const EncodedArrayValueIterator::ValueType& rhs) { return os; }\n')
+            self.assertFalse(needs_dex_file_stream_patch(directory))
+            source.write_text('// operator implemented in port patch\n')
+            self.assertTrue(needs_dex_file_stream_patch(directory))
+
+    def test_art_stream_patch_matches_source_declaration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            patch = Path(directory) / 'dex_file.cc.patch'
+            patch.write_text('+' + 'std::ostream& operator<<(std::ostream& os, '
+                             'EncodedArrayValueIterator::ValueType rhs) {\n')
+            self.assertTrue(adapt_dex_file_stream_patch(patch))
+            self.assertIn('const EncodedArrayValueIterator::ValueType& rhs', patch.read_text())
+            self.assertFalse(adapt_dex_file_stream_patch(patch))
 
     def test_host_protobuf_gets_legacy_comparator_and_javamicro_sources(self):
         with tempfile.TemporaryDirectory() as directory:
