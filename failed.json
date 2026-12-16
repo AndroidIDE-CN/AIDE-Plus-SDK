@@ -1,9 +1,9 @@
 {
   "build-tools-26.0.0": {
-    "attempts": 7,
-    "date": "2026-12-15T14:44:46.070046+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49562672519/attempts/1",
-    "reason": "build: /usr/include/c++/13/bits/stl_tree.h:772:15: error: static assertion failed: comparison object must be invocable as const",
+    "attempts": 8,
+    "date": "2026-12-16T13:10:43.301175+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49803274530/attempts/1",
+    "reason": "smoke: subprocess.CalledProcessError: Command '['docker', 'run', '--rm', '--platform=linux/arm64', '--network=none', '-v', '/home/runner/work/_temp/package/build-tools-26.0.0:/pkg:ro', '-v', '/tmp/aide-sdk-smoke-8owlq39z:/smoke', '--entrypoint', '/system/bin/sh', 'termux/termux-docker@sha256:79a8f193dbe58ff951313341e5951588183b3a48debc082395939fdf415f2f32', '-c', 'test -x /system/bin/linker64 && set -eux\\ncd /smoke\\nbt=/pkg/android-sdk/build-tools/26.0.0\\n$bt/aapt version\\n$bt/aapt package -f -M AndroidManifest.xml -S res -F app.apk\\n$bt/aapt dump bad",
     "manual": true
   },
   "build-tools-26.0.1": {
