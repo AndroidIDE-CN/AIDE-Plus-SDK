@@ -127,6 +127,10 @@ class PackagerTest(unittest.TestCase):
                                              ['android-13.0.0_r1', 'android-14.0.0_r1'],
                                              {(13, 0): 33, (14, 0): 34}),
                          'android-13.0.0_r1')
+        self.assertEqual(nearest_project_tag('platform-tools-32.0.0',
+                                             ['android-12.0.0_r1'],
+                                             {(12, 0): 31, (12, 1): 32}),
+                         'android-12.0.0_r1')
         self.assertEqual(nearest_project_tag('android-11.0.0_r48', []), 'android-11.0.0_r48')
         choice = {'tag': 'android-9.0.0_r61', 'template': '28.0.0 rc1'}
         self.assertEqual(nearest('28.0.2', [choice]), choice)
@@ -459,6 +463,13 @@ class PackagerTest(unittest.TestCase):
             (src / 'protobuf/third_party/utf8_range').mkdir(parents=True)
             self.assertFalse(link_protobuf_abseil(src))
             self.assertFalse((src / 'protobuf/third_party/abseil-cpp').exists())
+            abseil = src / 'abseil-cpp'
+            (abseil / 'absl').mkdir(parents=True)
+            self.assertFalse(link_protobuf_abseil(src))
+            self.assertFalse((src / 'protobuf/third_party/abseil-cpp').exists())
+            (abseil / 'CMakeLists.txt').write_text('project(abseil)\n')
+            self.assertTrue(link_protobuf_abseil(src))
+            self.assertTrue((src / 'protobuf/third_party/abseil-cpp').is_symlink())
 
     def test_missing_abseil_config_is_not_patched_as_a_required_source(self):
         with tempfile.TemporaryDirectory() as directory:

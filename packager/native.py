@@ -546,11 +546,11 @@ def adapt_legacy_boringssl(port, src):
     rules = (
         (boring / 'CMakeLists.txt',
          '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
-         'target_compile_options(${t} PRIVATE -Wno-error -Wno-error=array-parameter '
+         'target_compile_options(${t} PRIVATE -Wno-error -Wno-array-parameter -Wno-error=array-parameter '
          '-Wno-error=unused-but-set-variable)\nendif()\nendforeach()\n'),
         (port / 'CMakeLists.txt',
          '\nforeach(t crypto ssl fipsmodule)\nif(TARGET ${t})\n'
-         'target_compile_options(${t} PRIVATE -Wno-error=array-parameter)\n'
+         'target_compile_options(${t} PRIVATE -Wno-array-parameter -Wno-error=array-parameter)\n'
          'endif()\nendforeach()\n'),
     )
     for path, rule in rules:
@@ -616,7 +616,8 @@ def link_protobuf_abseil(src):
     proto = src / 'protobuf'
     bundled = proto / 'third_party/abseil-cpp'
     abseil = src / 'abseil-cpp'
-    if (proto / 'third_party/utf8_range').exists() and abseil.is_dir() and not bundled.exists():
+    if ((proto / 'third_party/utf8_range').exists() and
+            (abseil / 'CMakeLists.txt').is_file() and not bundled.exists()):
         bundled.symlink_to(abseil)
         return True
     return False
@@ -1056,11 +1057,16 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     # AOSP sometimes checks out Abseil next to protobuf instead of as its
     # submodule. Older trees can omit Abseil entirely; don't create a dangling link.
     link_protobuf_abseil(src)
-    run('cmake', '-G', 'Ninja', '-S', proto_root, '-B', host, '-Dprotobuf_BUILD_TESTS=OFF',
+    host_config = ['cmake', '-G', 'Ninja', '-S', proto_root, '-B', host,
+                   '-Dprotobuf_BUILD_TESTS=OFF',
         '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
-        '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',
-        f'-DFETCHCONTENT_SOURCE_DIR_ABSL={src}/abseil-cpp',
-        '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1')
+                   '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',
+                   '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
+                   f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1']
+    abseil = src / 'abseil-cpp'
+    if (abseil / 'CMakeLists.txt').is_file():
+        host_config.append(f'-DFETCHCONTENT_SOURCE_DIR_ABSL={abseil}')
+    run(*host_config)
     run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
     protoc = host / 'protoc'
     misc = port / 'patches/misc'

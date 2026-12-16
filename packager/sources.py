@@ -93,7 +93,21 @@ def nearest_project_tag(requested, available, api_levels=None):
                     key = tuple(map(int, match.groups()))
                     if key[:2] in releases:
                         android_candidates.append((key, tag))
-            return max(android_candidates)[1] if android_candidates else requested
+            if android_candidates:
+                return max(android_candidates)[1]
+            # Some repositories stop tagging intermediate API releases. Use
+            # the newest source tag from the same Android major that does not
+            # exceed the requested API (for example Android 12.0 for API 32).
+            android_major = max((release[0] for release in releases), default=0)
+            earlier_releases = {release for release, api in api_levels.items()
+                                if release[0] == android_major and api <= target[0]}
+            compatible = []
+            for tag in available:
+                if match := ANDROID.fullmatch(tag):
+                    key = tuple(map(int, match.groups()))
+                    if key[:2] in earlier_releases:
+                        compatible.append((api_levels[key[:2]], key, tag))
+            return max(compatible)[2] if compatible else requested
         return requested
     return requested
 
