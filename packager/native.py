@@ -948,15 +948,20 @@ def needs_dex_file_stream_patch(src):
     return signature not in text
 
 
-def adapt_dex_file_stream_patch(patch):
-    """Match the ART declaration's const-reference parameter in the port patch."""
+def adapt_dex_file_stream_patch(patch, src):
+    """Match the port patch's ValueType parameter to the selected ART header."""
     path = Path(patch)
     text = path.read_text(encoding='utf-8')
     old = ('std::ostream& operator<<(std::ostream& os, '
            'EncodedArrayValueIterator::ValueType rhs) {')
     new = ('std::ostream& operator<<(std::ostream& os, const '
            'EncodedArrayValueIterator::ValueType& rhs) {')
-    updated = text.replace(old, new)
+    header = Path(src) / 'art/libdexfile/dex/dex_file.h'
+    declaration = header.read_text(encoding='utf-8') if header.is_file() else ''
+    uses_const_reference = re.search(
+        r'operator<<\s*\(\s*std::ostream&\s*\w+\s*,\s*const\s+'
+        r'EncodedArrayValueIterator::ValueType\s*&', declaration)
+    updated = text.replace(old, new if uses_const_reference else old)
     if updated != text:
         path.write_text(updated, encoding='utf-8', newline='\n')
     return updated != text
@@ -1264,7 +1269,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         if patch.name == 'dex_file.cc.patch' and not needs_dex_file_stream_patch(src):
             continue
         if patch.name == 'dex_file.cc.patch':
-            adapt_dex_file_stream_patch(patch)
+            adapt_dex_file_stream_patch(patch, src)
         if patch.name == 'StringPiece.h.patch':
             text = patch.read_text(encoding='utf-8')
             text = text.replace('\ntemplate <typename TChar>\n inline typename BasicStringPiece<TChar>::const_iterator',

@@ -662,12 +662,23 @@ class PackagerTest(unittest.TestCase):
 
     def test_art_stream_patch_matches_source_declaration(self):
         with tempfile.TemporaryDirectory() as directory:
+            header = Path(directory) / 'art/libdexfile/dex/dex_file.h'
+            header.parent.mkdir(parents=True)
             patch = Path(directory) / 'dex_file.cc.patch'
             patch.write_text('+' + 'std::ostream& operator<<(std::ostream& os, '
                              'EncodedArrayValueIterator::ValueType rhs) {\n')
-            self.assertTrue(adapt_dex_file_stream_patch(patch))
+            header.write_text('std::ostream& operator<<(std::ostream& os, '
+                              'const EncodedArrayValueIterator::ValueType& code);\n')
+            self.assertTrue(adapt_dex_file_stream_patch(patch, directory))
             self.assertIn('const EncodedArrayValueIterator::ValueType& rhs', patch.read_text())
-            self.assertFalse(adapt_dex_file_stream_patch(patch))
+            self.assertFalse(adapt_dex_file_stream_patch(patch, directory))
+
+            header.write_text('std::ostream& operator<<(std::ostream& os, '
+                              'EncodedArrayValueIterator::ValueType code);\n')
+            patch.write_text('+' + 'std::ostream& operator<<(std::ostream& os, '
+                             'EncodedArrayValueIterator::ValueType rhs) {\n')
+            self.assertFalse(adapt_dex_file_stream_patch(patch, directory))
+            self.assertIn('ValueType rhs)', patch.read_text())
 
     def test_host_protobuf_gets_legacy_comparator_and_javamicro_sources(self):
         with tempfile.TemporaryDirectory() as directory:
