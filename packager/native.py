@@ -863,6 +863,17 @@ def adapt_legacy_jsoncpp(port, major):
             if updated != text:
                 path.write_text(updated, encoding='utf-8', newline='\n')
                 changed = True
+    root = Path(port) / 'CMakeLists.txt'
+    if root.is_file():
+        text = root.read_text(encoding='utf-8')
+        anchor = 'add_subdirectory(src/jsoncpp EXCLUDE_FROM_ALL)'
+        alias = ('if(TARGET jsoncpp_static AND NOT TARGET jsoncpp_lib)\n'
+                 '    add_library(jsoncpp_lib ALIAS jsoncpp_static)\n'
+                 'endif()')
+        if alias not in text and anchor in text:
+            root.write_text(text.replace(anchor, anchor + '\n' + alias, 1),
+                            encoding='utf-8', newline='\n')
+            changed = True
     return changed
 
 
@@ -881,23 +892,33 @@ def adapt_aidl_generated_headers(port, major):
 
 def adapt_aidl_flex_types(src):
     """Bridge Bison's C++ parser types to the C-style Flex scanner interface."""
-    path = Path(src) / 'aidl/aidl_language_y-module.h'
+    marker = '#define YYSTYPE yy::parser::semantic_type'
+    src = Path(src)
+    module_header = src / 'aidl/aidl_language_y-module.h'
+    if module_header.is_file():
+        path = module_header
+        include = '#include <aidl_language_y.h>\n'
+    else:
+        # Android 12's standalone AIDL target compiles the scanner generated
+        # from this source directly, without Soong's module-header wrapper.
+        path = src / 'aidl/aidl_language_l.ll'
+        include = '#include \"aidl_language_y.h\"\n'
     if not path.is_file():
         return False
     text = path.read_text(encoding='utf-8')
-    marker = '#define YYSTYPE yy::parser::semantic_type'
     if marker in text:
         return False
-    text = text.replace('#include <aidl_language_y.h>\n',
-                        '#include <aidl_language_y.h>\n'
-                        '#define YYSTYPE yy::parser::semantic_type\n'
-                        '#define YYLTYPE yy::parser::location_type\n')
+    if include not in text:
+        return False
+    text = text.replace(include, include
+                        + '#define YYSTYPE yy::parser::semantic_type\n'
+                        + '#define YYLTYPE yy::parser::location_type\n', 1)
     path.write_text(text, encoding='utf-8', newline='\n')
     return True
 
 
 def adapt_aidl_sources(port):
-    """Add C++ units required by the selected AOSP libaidl-common library."""
+    """Match the AIDL target's C++ units and static libraries to AOSP."""
     port = Path(port)
     bp = port / 'src/aidl/Android.bp'
     if not bp.is_file():
@@ -918,6 +939,13 @@ def adapt_aidl_sources(port):
         cmake.write_text(configured + '\ntarget_sources(aidl PRIVATE\n' +
                          ''.join('    $' + '{SRC}/aidl/' + name + '\n' for name in missing) + ')\n',
                          encoding='utf-8', newline='\n')
+    defaults = re.search(r'(?ms)cc_defaults\s*\{\s*name:\s*"aidl_defaults",(.*?)^\}', text)
+    libraries = re.search(r'(?s)static_libs:\s*\[(.*?)\]', defaults[1]) if defaults else None
+    configured = cmake.read_text(encoding='utf-8')
+    if (libraries and '"libgtest"' in libraries[1] and
+            not re.search(r'(?s)target_link_libraries\s*\(\s*aidl\b[^)]*\bgtest\b', configured)):
+        with cmake.open('a', encoding='utf-8', newline='\n') as out:
+            out.write('\ntarget_link_libraries(aidl gtest)\n')
     return missing
 
 
@@ -943,9 +971,10 @@ def needs_dex_file_stream_patch(src):
     if not path.is_file():
         return True
     text = path.read_text(encoding='utf-8')
-    signature = ('std::ostream& operator<<(std::ostream& os, const '
-                 'EncodedArrayValueIterator::ValueType&')
-    return signature not in text
+    signature = re.compile(
+        r'operator<<\s*\(\s*std::ostream&\s*\w+\s*,\s*'
+        r'(?:const\s+)?EncodedArrayValueIterator::ValueType(?:\s*&)?\s+\w+\s*\)')
+    return not signature.search(text)
 
 
 def adapt_dex_file_stream_patch(patch, src):

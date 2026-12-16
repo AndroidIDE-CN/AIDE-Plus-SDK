@@ -593,11 +593,14 @@ class PackagerTest(unittest.TestCase):
 
     def test_legacy_jsoncpp_link_name_matches_checked_out_target(self):
         with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'CMakeLists.txt'
+            root.write_text('add_subdirectory(src/jsoncpp EXCLUDE_FROM_ALL)\n')
             cmake = Path(directory) / 'build-tools/aapt.cmake'
             cmake.parent.mkdir(parents=True)
             cmake.write_text('target_link_libraries(aapt jsoncpp_static)\n')
             self.assertTrue(adapt_legacy_jsoncpp(directory, 30))
             self.assertFalse(adapt_legacy_jsoncpp(directory, 30))
+            self.assertIn('add_library(jsoncpp_lib ALIAS jsoncpp_static)', root.read_text())
             self.assertIn('jsoncpp_lib', cmake.read_text())
             self.assertFalse(adapt_legacy_jsoncpp(directory, 33))
 
@@ -621,13 +624,23 @@ class PackagerTest(unittest.TestCase):
             text = header.read_text()
             self.assertIn('#define YYSTYPE yy::parser::semantic_type', text)
             self.assertIn('#define YYLTYPE yy::parser::location_type', text)
+        with tempfile.TemporaryDirectory() as directory:
+            scanner = Path(directory) / 'aidl/aidl_language_l.ll'
+            scanner.parent.mkdir(parents=True)
+            scanner.write_text('#include \"aidl_language_y.h\"\n')
+            self.assertTrue(adapt_aidl_flex_types(directory))
+            self.assertFalse(adapt_aidl_flex_types(directory))
+            text = scanner.read_text()
+            self.assertIn('#define YYSTYPE yy::parser::semantic_type', text)
+            self.assertIn('#define YYLTYPE yy::parser::location_type', text)
 
     def test_aidl_cmake_sources_follow_aosp_android_bp(self):
         with tempfile.TemporaryDirectory() as directory:
             port = Path(directory)
             bp = port / 'src/aidl/Android.bp'
             bp.parent.mkdir(parents=True)
-            bp.write_text('cc_library_static { name: "libaidl-common", srcs: [\n'
+            bp.write_text('cc_defaults {\nname: "aidl_defaults", static_libs: ["libgtest"],\n}\n'
+                          'cc_library_static { name: "libaidl-common", srcs: [\n'
                           '"main.cpp", "ast_cpp.cpp", "line_reader.cpp",\n] \n}\n')
             (bp.parent / 'ast_cpp.cpp').touch()
             (bp.parent / 'line_reader.cpp').touch()
@@ -637,6 +650,8 @@ class PackagerTest(unittest.TestCase):
             self.assertEqual(adapt_aidl_sources(port), ['ast_cpp.cpp', 'line_reader.cpp'])
             self.assertEqual(adapt_aidl_sources(port), [])
             result = cmake.read_text()
+            self.assertIn('target_link_libraries(aidl gtest)', result)
+            self.assertEqual(result.count('target_link_libraries(aidl gtest)'), 1)
             self.assertIn('$' + '{SRC}/aidl/ast_cpp.cpp', result)
             self.assertIn('$' + '{SRC}/aidl/line_reader.cpp', result)
 
@@ -656,6 +671,9 @@ class PackagerTest(unittest.TestCase):
             source.parent.mkdir(parents=True)
             source.write_text('std::ostream& operator<<(std::ostream& os, '
                               'const EncodedArrayValueIterator::ValueType& rhs) { return os; }\n')
+            self.assertFalse(needs_dex_file_stream_patch(directory))
+            source.write_text('std::ostream& operator<<(std::ostream& os, '
+                              'EncodedArrayValueIterator::ValueType rhs) { return os; }\n')
             self.assertFalse(needs_dex_file_stream_patch(directory))
             source.write_text('// operator implemented in port patch\n')
             self.assertTrue(needs_dex_file_stream_patch(directory))
