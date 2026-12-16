@@ -33,6 +33,42 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
+def replace_port_rule(port, name, old, new):
+    path = Path(port) / name
+    text = path.read_text()
+    if old in text:
+        path.write_text(text.replace(old, new))
+    else:
+        require(new in text, f'{name}: missing port rule {old}')
+
+
+def adapt_legacy_android_mk_projects(src):
+    """Give old Android.mk-only expat and tinyxml2 trees standalone CMake targets."""
+    src = Path(src)
+    variable = '$' + '{CMAKE_CURRENT_SOURCE_DIR}'
+    for project, target, include in (('expat', 'expat', 'lib'),
+                                     ('tinyxml2', 'tinyxml2', '.')):
+        directory = src / project
+        cmake = directory / 'CMakeLists.txt'
+        if cmake.is_file():
+            continue
+        bp = directory / 'Android.bp'
+        require(bp.is_file(), f'{project}: no CMakeLists.txt or Android.bp')
+        text = bp.read_text(encoding='utf-8')
+        match = re.search(r'\bsrcs\s*:\s*\[(.*?)\]', text, re.S)
+        require(match is not None, f'{project}: Android.bp has no source list')
+        sources = re.findall(r'"([^"\n]+\.(?:c|cc|cpp))"', match[1])
+        require(sources and all((directory / name).is_file() for name in sources),
+                f'{project}: Android.bp source list is incomplete')
+        content = f'add_library({target} STATIC\n'
+        content += ''.join('    ' + variable + '/' + name + '\n' for name in sources)
+        content += ')\n' + 'target_include_directories(' + target + ' PUBLIC ' + variable + '/' + include + ')\n'
+        if project == 'expat':
+            content += 'target_include_directories(expat PRIVATE ' + variable + ')\n'
+            content += 'target_compile_definitions(expat PRIVATE HAVE_EXPAT_CONFIG_H)\n'
+        cmake.write_text(content, encoding='utf-8', newline='\n')
+
+
 def git(directory, *args):
     return subprocess.check_output(['git', '-C', directory, *args], text=True).strip()
 
@@ -156,7 +192,15 @@ def sources(work, port, kind, tag, pin, api):
         if destination.exists():
             # No checkout was fetched for an alias. Refuse a nonempty path
             # rather than replacing a previous source tree.
-            destination.rmdir()
+            if destination.is_symlink():
+                destination.unlink()
+            elif destination.is_dir():
+                for child in destination.iterdir():
+                    if child.is_symlink():
+                        child.unlink()
+                destination.rmdir()
+            else:
+                destination.unlink()
         if target in ('src/logging', 'src/unwinding'):
             destination.mkdir()
             destination /= subdir
@@ -625,10 +669,7 @@ def adapt_port(port, kind, version, omitted_projects=()):
         omit_optional_project(port, project)
 
     def replace(name, old, new):
-        path = port / name
-        text = path.read_text()
-        require(old in text, f'{name}: missing port rule {old}')
-        path.write_text(text.replace(old, new))
+        replace_port_rule(port, name, old, new)
 
     def omit(name, *names):
         path = port / name
@@ -674,12 +715,19 @@ def adapt_port(port, kind, version, omitted_projects=()):
                       'PROPERTIES CXX_STANDARD 17)\n')
     if major <= 32:
         adapt_legacy_boringssl(port, src)
-    if not (src / 'boringssl/CMakeLists.txt').exists():
-        replace('CMakeLists.txt', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE')
-    if not (src / 'protobuf/CMakeLists.txt').exists():
-        replace('CMakeLists.txt', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
-    if not (src / 'expat/expat/CMakeLists.txt').exists():
-        replace('CMakeLists.txt', 'src/expat/expat EXCLUDE', 'src/expat EXCLUDE')
+    root_cmake = (port / 'CMakeLists.txt').read_text()
+    for project, source, target in (
+            ('boringssl', 'src/boringssl EXCLUDE', 'src/boringssl/src EXCLUDE'),
+            ('protobuf', 'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE'),
+            ('expat', 'src/expat/expat EXCLUDE', 'src/expat EXCLUDE')):
+        cmake_file = {'boringssl': 'CMakeLists.txt', 'protobuf': 'CMakeLists.txt',
+                      'expat': 'expat/CMakeLists.txt'}[project]
+        if not (src / project / cmake_file).exists():
+            if source in root_cmake:
+                replace('CMakeLists.txt', source, target)
+                root_cmake = (port / 'CMakeLists.txt').read_text()
+            else:
+                require(target in root_cmake, f'CMakeLists.txt: missing source layout for {project}')
     if 'googletest' not in omitted_projects:
         replace('CMakeLists.txt', 'add_subdirectory(src/googletest EXCLUDE_FROM_ALL)',
                 'if(NOT TARGET gtest)\n    add_subdirectory(src/googletest EXCLUDE_FROM_ALL)\nendif()')
@@ -723,6 +771,7 @@ def adapt_port(port, kind, version, omitted_projects=()):
         added = adapt_aapt2_sources(src, port / 'build-tools/aapt2.cmake')
         if added:
             print('Added AOSP aapt2 library sources absent from CMake port:', ', '.join(added), flush=True)
+    adapt_legacy_android_mk_projects(src)
     if major >= 36:
         replace('platform-tools/adb.cmake', 'target_include_directories(adb PRIVATE',
                 'target_include_directories(adb PRIVATE\n    ${SRC}/brotli/c/include')
@@ -787,8 +836,10 @@ def adapt_port(port, kind, version, omitted_projects=()):
         # PNG and streaming sources moved from aapt2 to androidfw in Android 15.
         extra = ('compile/NinePatch', 'compile/Png', 'compile/PngChunkFilter', 'compile/PngCrunch',
                  'io/BigBufferStream', 'io/FileStream')
-        replace('build-tools/aapt2.cmake', '${SRC}/base/tools/aapt2/link/FeatureFlagsFilter.cpp',
-                '\n    '.join('${SRC}/base/tools/aapt2/' + item + '.cpp' for item in extra))
+        flag_filter = '${SRC}/base/tools/aapt2/link/FeatureFlagsFilter.cpp'
+        if flag_filter in (port / 'build-tools/aapt2.cmake').read_text():
+            replace('build-tools/aapt2.cmake', flag_filter,
+                    '\n    '.join('${SRC}/base/tools/aapt2/' + item + '.cpp' for item in extra))
         replace('build-tools/aapt2.cmake', 'process/ProductFilter.cpp', 'link/ProductFilter.cpp')
     if kind == 'build-tools':
         # The APEX adapter dlopens a private platform library. Link ART's
@@ -799,8 +850,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         with (port / 'build-tools/CMakeLists.txt').open('a') as out:
             out.write(f'\ntarget_compile_definitions(aidl PRIVATE PLATFORM_SDK_VERSION={major})\n')
         number = src / 'soong/cc/libbuildversion/libbuildversion.cpp'
-        replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
-                f'soong_build_number[128] = "{version}"')
+        if number.is_file():
+            replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
+                    f'soong_build_number[128] = "{version}"')
     missing = prune_missing_port_sources(port)
     if missing:
         print('Omitted sources absent from selected AOSP tag:', ', '.join(
@@ -836,7 +888,9 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     platform = version
     header = misc / 'platform_tools_version.h'
     header.write_text(f'#define PLATFORM_TOOLS_VERSION "{platform}"\n')
-    shutil.copy(header, src / 'soong/cc/libbuildversion/include')
+    build_version_include = src / 'soong/cc/libbuildversion/include'
+    build_version_include.mkdir(parents=True, exist_ok=True)
+    shutil.copy(header, build_version_include)
     inc = src / 'incremental_delivery/sysprop/include'
     inc.mkdir(parents=True, exist_ok=True)
     shutil.copy(misc / 'IncrementalProperties.sysprop.h', inc)
@@ -867,6 +921,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
                         if project.get('omittedProject')}
     adapt_port(port, kind, version, omitted_projects)
     build = work / 'target'
+    (build / 'src/jsoncpp/lib').mkdir(parents=True, exist_ok=True)
     flags = f'-ffile-prefix-map={work}=. -I{proto}/config -I{proto}/android -Wno-error'
     if int(version.split('.')[0]) < 36:
         flags += ' -UHAVE_REALLOCARRAY'

@@ -15,7 +15,8 @@ from packager.batch import plan, select_only
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_dependency_layout,
+from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources,
+                             adapt_legacy_android_mk_projects, adapt_dependency_layout,
                              adapt_cmsg_page_size, adapt_legacy_adb, adapt_legacy_boringssl,
                              adapt_libbase_log_symbols,
                              adapt_libusb_poll_posix,
@@ -25,7 +26,7 @@ from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adap
                              optional_project_reason,
                              patch_abseil_for_googletest,
                              prune_build_tools_optional_libraries, prune_missing_port_sources,
-                             selected_source_projects)
+                             replace_port_rule, selected_source_projects)
 from packager.upstream import get_official_package
 
 
@@ -37,6 +38,40 @@ class PackagerTest(unittest.TestCase):
                          ['src/avb', 'src/core'])
         self.assertEqual([record['path'] for record in selected_source_projects(records, 'build-tools')],
                          ['src/core'])
+
+    def test_port_rule_replacement_accepts_already_adapted_layout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'CMakeLists.txt'
+            path.write_text('add_subdirectory(src/protobuf/cmake EXCLUDE)\n')
+            replace_port_rule(directory, 'CMakeLists.txt',
+                              'src/protobuf EXCLUDE', 'src/protobuf/cmake EXCLUDE')
+            self.assertEqual(path.read_text(),
+                             'add_subdirectory(src/protobuf/cmake EXCLUDE)\n')
+            with self.assertRaisesRegex(ValueError, 'missing port rule'):
+                replace_port_rule(directory, 'CMakeLists.txt', 'old rule', 'missing target')
+
+    def test_legacy_android_mk_projects_get_cmake_entry_points(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for project, sources in (('expat', ('lib/xmlparse.c', 'lib/xmlrole.c', 'lib/xmltok.c')),
+                                     ('tinyxml2', ('tinyxml2.cpp',))):
+                path = root / project
+                path.mkdir()
+                for source in sources:
+                    file = path / source
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.touch()
+                (path / 'Android.bp').write_text(
+                    'cc_library {\n    srcs: [\n' +
+                    ''.join(f'        "{source}",\n' for source in sources) +
+                    '    ],\n}\n')
+            adapt_legacy_android_mk_projects(root)
+            expat = (root / 'expat/CMakeLists.txt').read_text()
+            tinyxml2 = (root / 'tinyxml2/CMakeLists.txt').read_text()
+            self.assertIn('add_library(expat STATIC', expat)
+            self.assertIn('HAVE_EXPAT_CONFIG_H', expat)
+            self.assertIn('$' + '{CMAKE_CURRENT_SOURCE_DIR}/lib/xmltok.c', expat)
+            self.assertIn('add_library(tinyxml2 STATIC', tinyxml2)
 
     def test_batch(self):
         official = {('build-tools', '', v): {} for v in ['20.0.0', '21.0.0', '35.0.1', '99.0.0']}

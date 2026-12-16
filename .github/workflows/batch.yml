@@ -58,7 +58,7 @@ jobs:
       issues: write
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 2
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     uses: ./.github/workflows/release.yml
     with:
