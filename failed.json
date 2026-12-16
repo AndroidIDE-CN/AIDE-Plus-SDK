@@ -112,10 +112,10 @@
     "manual": true
   },
   "build-tools-31.0.0": {
-    "attempts": 8,
-    "date": "2026-12-16T12:18:09.529656+00:00",
-    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49794209766/attempts/1",
-    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/libbase/cmsg.cpp:34:43: error: use of undeclared identifier '_SC_getpagesize'; did you mean 'getpagesize'?",
+    "attempts": 9,
+    "date": "2026-12-16T13:42:26.950466+00:00",
+    "run": "https://github.com/AndroidIDE-CN/AIDE-Plus-SDK/actions/runs/49809848479/attempts/1",
+    "reason": "build: /home/runner/work/_temp/aide-plus-sdk-build-tools-31.0.0/native/port/src/libziparchive/zip_archive.cc:218:47: error: no template named 'span' in namespace 'std'",
     "manual": true
   },
   "build-tools-32.0.0": {
