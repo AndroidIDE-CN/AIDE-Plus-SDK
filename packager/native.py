@@ -831,18 +831,24 @@ def adapt_cgroup_api(src):
 
 
 def adapt_legacy_ziparchive(port, major):
-    """Compile old ZIP record structs as C++17 aggregates with modern CMake ports."""
+    """Use the ZIP source dialect required by the selected AOSP API line."""
     if major > 32:
         return False
     path = Path(port) / 'lib/libziparchive.cmake'
     if not path.is_file():
         return False
     text = path.read_text(encoding='utf-8')
-    rule = 'set_target_properties(libziparchive PROPERTIES CXX_STANDARD 17)'
-    if rule not in text:
-        path.write_text(text + '\n' + rule + '\n', encoding='utf-8', newline='\n')
-        return True
-    return False
+    standard = 20 if major == 32 else 17
+    rule = f'set_target_properties(libziparchive PROPERTIES CXX_STANDARD {standard})'
+    for previous in (17, 20):
+        old_rule = f'set_target_properties(libziparchive PROPERTIES CXX_STANDARD {previous})'
+        if old_rule in text:
+            if old_rule == rule:
+                return False
+            path.write_text(text.replace(old_rule, rule, 1), encoding='utf-8', newline='\n')
+            return True
+    path.write_text(text + '\n' + rule + '\n', encoding='utf-8', newline='\n')
+    return True
 
 
 def adapt_legacy_jsoncpp(port, major):
