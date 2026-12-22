@@ -1271,9 +1271,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         with (port / 'build-tools/CMakeLists.txt').open('a') as out:
             out.write(f'\ntarget_compile_definitions(aidl PRIVATE PLATFORM_SDK_VERSION={major})\n')
         adapt_build_number(port, version)
-    if kind == 'build-tools' and major <= 28:
-        from .legacy_port import adapt_pre29_build_tools
-        adapt_pre29_build_tools(port, omit_cmake_target)
+    if kind == 'build-tools' and major <= 29:
+        from .legacy_port import adapt_pre30_build_tools
+        adapt_pre30_build_tools(port, omit_cmake_target)
     missing = prune_missing_port_sources(port)
     if missing:
         print('Omitted sources absent from selected AOSP tag:', ', '.join(

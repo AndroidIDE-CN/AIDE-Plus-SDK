@@ -15,7 +15,8 @@ from packager.batch import plan, select_only
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
-from packager.legacy_port import adapt_pre29_build_tools
+from packager.legacy_port import (adapt_c_package_list_parser, adapt_pre30_build_tools,
+                                  adapt_protobuf_target_names)
 from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_android_log_api,
                              adapt_build_number,
                              adapt_cgroup_api, adapt_legacy_jsoncpp, adapt_legacy_ziparchive,
@@ -462,13 +463,46 @@ class PackagerTest(unittest.TestCase):
                 path = port / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
-            adapt_pre29_build_tools(port, omit_cmake_target)
+            adapt_pre30_build_tools(port, omit_cmake_target)
             dexdump = (port / 'build-tools/dexdump.cmake').read_text()
             self.assertIn('${SRC}/dalvik/dexdump/DexDump.cpp', dexdump)
             self.assertNotIn('libdexfile', dexdump)
             self.assertEqual((port / 'src/dalvik/libdex/SysUtil.cpp').read_text(), '#include <unistd.h>\n')
             self.assertIn('library" ON)', (port / 'src/tinyxml2/CMakeLists.txt').read_text())
-            self.assertIn('add_library(protobuf::libprotoc ALIAS libprotoc)', (port / 'CMakeLists.txt').read_text())
+
+    def test_liblog_units_follow_android_bp_across_the_c_to_cpp_rename(self):
+        for unit, added in (('logger_write.c', 1), ('logger_write.cpp', 0)):
+            with tempfile.TemporaryDirectory() as directory:
+                port = Path(directory)
+                for name, text in {
+                        'CMakeLists.txt': '',
+                        'lib/liblog.cmake': 'add_library(liblog STATIC\n    ${SRC}/logging/liblog/logger_write.cpp\n)\n',
+                        'src/core/liblog/Android.bp': f'liblog_sources = [\n    "{unit}",\n]\n'}.items():
+                    path = port / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                adapt_pre30_build_tools(port, omit_cmake_target)
+                lines = (port / 'lib/liblog.cmake').read_text().splitlines()
+                self.assertEqual(lines.count('    ${SRC}/core/liblog/' + unit), added)
+
+    def test_android_10_and_older_support_library_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            root = port / 'CMakeLists.txt'
+            root.write_text('add_subdirectory(src/protobuf/cmake EXCLUDE_FROM_ALL)\n')
+            adapt_protobuf_target_names(port)
+            adapt_protobuf_target_names(port)
+            self.assertEqual(root.read_text().count('add_library(protobuf::libprotoc ALIAS libprotoc)'), 1)
+            parser = port / 'lib/libpackagelistparser.cmake'
+            parser.parent.mkdir()
+            parser.write_text('packagelistparser.cpp\n')
+            adapt_c_package_list_parser(port)
+            self.assertEqual(parser.read_text(), 'packagelistparser.cpp\n')
+            source = port / 'src/core/libpackagelistparser/packagelistparser.c'
+            source.parent.mkdir(parents=True)
+            source.touch()
+            adapt_c_package_list_parser(port)
+            self.assertEqual(parser.read_text(), 'packagelistparser.c\n')
 
     def test_build_number_replaces_literal_and_macro_placeholders(self):
         macro = '#define PLACEHOLDER "SOONG BUILD NUMBER PLACEHOLDER"\n'
