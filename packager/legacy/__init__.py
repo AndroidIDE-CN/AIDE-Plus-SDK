@@ -54,6 +54,11 @@ def prepare(src, major):
         # glr.cc is always pure with Bison 3.8. Route platform-only event
         # logging to the public NDK liblog API and keep all error paths.
         change('aidl/aidl_language_y.yy', '%pure-parser', '')
+        # Bison 3.8 counts locations in int; AIDL stores them as unsigned.
+        for point in ('begin', 'end'):
+            for field in ('line', 'column'):
+                change('aidl/aidl_language_y.yy', f'.{field} = l.{point}.{field},',
+                       f'.{field} = static_cast<unsigned int>(l.{point}.{field}),')
         grammar = src / 'aidl/aidl_language_y.yy'
         if grammar.exists() and 'glr.cc' in grammar.read_text():
             change('aidl/aidl_language_l.ll', '#include "aidl_language_y.h"',

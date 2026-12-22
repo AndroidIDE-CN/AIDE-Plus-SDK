@@ -15,10 +15,48 @@ def adapt_png_neon(port):
         root.write_text(text + chr(10) + rule + chr(10))
 
 
-def adapt_pre29_build_tools(port, omit_target):
+def adapt_c_package_list_parser(port):
+    """Android 10 and older ship libpackagelistparser as C, not C++."""
+    port = Path(port)
+    parser = port / 'lib/libpackagelistparser.cmake'
+    if parser.is_file() and (port / 'src/core/libpackagelistparser/packagelistparser.c').is_file():
+        parser.write_text(parser.read_text().replace('packagelistparser.cpp', 'packagelistparser.c'))
+
+
+def adapt_protobuf_target_names(port):
+    """Provide the protobuf:: names that older Protobuf CMake files don't define."""
+    root = Path(port) / 'CMakeLists.txt'
+    text = root.read_text()
+    aliases = '\n'.join(
+        'if(TARGET ' + name + ' AND NOT TARGET protobuf::' + name + ')\n'
+        'add_library(protobuf::' + name + ' ALIAS ' + name + ')\nendif()'
+        for name in ('libprotoc', 'libprotobuf', 'libprotobuf-lite'))
+    anchor = 'add_subdirectory(src/protobuf/cmake EXCLUDE_FROM_ALL)'
+    if aliases not in text and anchor in text:
+        root.write_text(text.replace(anchor, anchor + '\n' + aliases))
+
+
+def adapt_c_atomic_log_reader(port):
+    """Build Android 10 and older liblog as C++17.
+
+    It default-constructs a union that holds an atomic_int, which C++20 deletes.
+    """
+    port = Path(port)
+    cmake = port / 'lib/liblog.cmake'
+    header = port / 'src/logging/liblog/logger.h'
+    rule = 'set_target_properties(liblog PROPERTIES CXX_STANDARD 17)'
+    if (cmake.is_file() and header.is_file() and 'atomic_int sock;' in header.read_text() and
+            rule not in cmake.read_text()):
+        cmake.write_text(cmake.read_text() + '\n' + rule + '\n')
+
+
+def adapt_pre30_build_tools(port, omit_target):
     port = Path(port)
     src = port / 'src'
-    # Android 8 and 9 headers predate two interfaces removed from current NDK
+    adapt_c_package_list_parser(port)
+    adapt_protobuf_target_names(port)
+    adapt_c_atomic_log_reader(port)
+    # Android 8 to 10 headers predate two interfaces removed from current NDK
     # libc++/bionic. Keep the source behavior while providing their current
     # spellings for the standalone cross build.
     properties = src / 'core/libcutils/include/cutils/properties.h'
@@ -49,7 +87,11 @@ def adapt_pre29_build_tools(port, omit_target):
         text = log_cmake.read_text()
         for name in ('event_tag_map.cpp', 'log_time.cpp'):
             text = text.replace('    ${SRC}/logging/liblog/' + name + chr(10), '')
-        missing_paths = [path for path in paths if path not in text]
+        # On Android 10 the port's own names already resolve to these files.
+        # Compare whole entries: Android 9's logger_write.c is not logger_write.cpp.
+        listed = set(text.split())
+        missing_paths = [path for path in paths if path not in listed and
+                         path.replace('/core/liblog/', '/logging/liblog/') not in listed]
         if missing_paths:
             text += chr(10) + 'target_sources(liblog PRIVATE' + chr(10)
             text += ''.join('    ' + path + chr(10) for path in missing_paths) + ')' + chr(10)
@@ -61,8 +103,7 @@ def adapt_pre29_build_tools(port, omit_target):
         if 'PAGE_SIZE=4096' not in text:
             text += chr(10) + 'target_compile_definitions(liblog PRIVATE PAGE_SIZE=4096)' + chr(10)
         log_cmake.write_text(text)
-    fake_log = src / 'core/liblog/fake_log_device.c'
-    if fake_log.is_file():
+    for fake_log in (src / 'core/liblog').glob('fake_log_device.c*'):
         text = fake_log.read_text()
         anchor = 'static void setRedirects() {'
         wrapper = ('static int openRedirect(const char* pathName, int flags) {' + chr(10) +
@@ -73,9 +114,9 @@ def adapt_pre29_build_tools(port, omit_target):
             text = text.replace(old, 'redirectOpen = openRedirect;')
         if '#if !defined(__ANDROID__)' not in text:
             functions = re.compile(
-                r'(?ms)^LIBLOG_ABI_PUBLIC int __android_log_is_loggable\(.*?^}\n\n'
-                r'LIBLOG_ABI_PUBLIC int __android_log_is_loggable_len\(.*?^}\n\n'
-                r'LIBLOG_ABI_PRIVATE int __android_log_is_debuggable\(\) \{.*?^}')
+                r'(?ms)^(?:LIBLOG_ABI_PUBLIC )?int __android_log_is_loggable\(.*?^}\n\n'
+                r'(?:LIBLOG_ABI_PUBLIC )?int __android_log_is_loggable_len\(.*?^}\n\n'
+                r'(?:LIBLOG_ABI_PRIVATE )?int __android_log_is_debuggable\(\) \{.*?^}')
             match = functions.search(text)
             if match:
                 text = (text[:match.start()] + '#if !defined(__ANDROID__)\n' + match.group(0) +
@@ -157,13 +198,6 @@ def adapt_pre29_build_tools(port, omit_target):
     anchor = 'add_subdirectory(src/boringssl/src EXCLUDE_FROM_ALL)'
     if include not in text and anchor in text:
         root.write_text(text.replace(anchor, include + '\n' + anchor))
-    aliases = '\n'.join(
-        'if(TARGET ' + name + ' AND NOT TARGET protobuf::' + name + ')\n'
-        'add_library(protobuf::' + name + ' ALIAS ' + name + ')\nendif()'
-        for name in ('libprotoc', 'libprotobuf', 'libprotobuf-lite'))
-    anchor = 'add_subdirectory(src/protobuf/cmake EXCLUDE_FROM_ALL)'
-    if aliases not in text and anchor in text:
-        root.write_text(text.replace(anchor, anchor + '\n' + aliases))
     jsoncpp_alias = ('if(TARGET jsoncpp_lib AND NOT TARGET jsoncpp_static)' + chr(10) +
                     'add_library(jsoncpp_static ALIAS jsoncpp_lib)' + chr(10) + 'endif()')
     text = root.read_text()
@@ -176,9 +210,6 @@ def adapt_pre29_build_tools(port, omit_target):
                            ('libdiagnoseusb', 'core/diagnose_usb/diagnose_usb.cpp')):
         if not (src / source).is_file():
             omit_target(port, target)
-    parser = port / 'lib/libpackagelistparser.cmake'
-    if (src / 'core/libpackagelistparser/packagelistparser.c').is_file():
-        parser.write_text(parser.read_text().replace('packagelistparser.cpp', 'packagelistparser.c'))
     # tinyxml2 6.0 (Android 9) installs an export that is empty, and therefore
     # an error, unless one of its two library variants is enabled.
     tinyxml = src / 'tinyxml2/CMakeLists.txt'
@@ -186,7 +217,7 @@ def adapt_pre29_build_tools(port, omit_target):
         tinyxml.write_text(tinyxml.read_text().replace(
             'option(BUILD_STATIC_LIBS "build as static library" OFF)',
             'option(BUILD_STATIC_LIBS "build as static library" ON)'))
-    # The Android 8 and 9 SDK dexdump is the Dalvik reader. ART calls its
+    # The Android 8 to 10 SDK dexdump is the Dalvik reader. ART calls its
     # separate executable dexdump2.
     if (src / 'dalvik/dexdump/DexDump.cpp').is_file():
         from .legacy import prepare
