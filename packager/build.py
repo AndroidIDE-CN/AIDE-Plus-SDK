@@ -155,6 +155,9 @@ def copy_tree(native, official, output, kind, version, source_tree=None, lock=No
     if kind == 'platform-tools':
         require(source_tree is not None, 'platform-tools package needs the checked-out AOSP source tree')
         config = Path(source_tree) / 'extras/ext4_utils/mke2fs.conf'
+        if not config.is_file():
+            # Android 7 only has e2fsprogs' own file, which mke2fs also embeds.
+            config = Path(source_tree) / 'e2fsprogs/misc/mke2fs.conf.in'
         require(config.is_file(), f'AOSP mke2fs.conf is missing: {config}')
         shutil.copyfile(config, target / 'mke2fs.conf')
     _copy_source_licenses(source_tree, root)

@@ -53,13 +53,18 @@ def adapt_legacy_android_mk_projects(src):
         if cmake.is_file():
             continue
         bp = directory / 'Android.bp'
-        require(bp.is_file(), f'{project}: no CMakeLists.txt or Android.bp')
-        text = bp.read_text(encoding='utf-8')
-        match = re.search(r'\bsrcs\s*:\s*\[(.*?)\]', text, re.S)
-        require(match is not None, f'{project}: Android.bp has no source list')
-        sources = re.findall(r'"([^"\n]+\.(?:c|cc|cpp))"', match[1])
+        make = directory / 'Android.mk'
+        require(bp.is_file() or make.is_file(), f'{project}: no CMakeLists.txt, Android.bp or Android.mk')
+        if bp.is_file():
+            text = bp.read_text(encoding='utf-8')
+            match = re.search(r'\bsrcs\s*:\s*\[(.*?)\]', text, re.S)
+            require(match is not None, f'{project}: Android.bp has no source list')
+            sources = re.findall(r'"([^"\n]+\.(?:c|cc|cpp))"', match[1])
+        else:
+            from .legacy_platform import make_modules
+            sources = make_modules(make).get('lib' + project)
         require(sources and all((directory / name).is_file() for name in sources),
-                f'{project}: Android.bp source list is incomplete')
+                f'{project}: source list is incomplete')
         content = f'add_library({target} STATIC\n'
         content += ''.join('    ' + variable + '/' + name + '\n' for name in sources)
         content += ')\n' + 'target_include_directories(' + target + ' PUBLIC ' + variable + '/' + include + ')\n'
@@ -171,9 +176,9 @@ def sources(work, port, kind, tag, pin, api):
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
-        if api <= 28:
-            records.append({'path': 'src/safe-iop',
-                            'url': 'https://android.googlesource.com/platform/external/safe-iop'})
+    if api <= 28:
+        records.append({'path': 'src/safe-iop',
+                        'url': 'https://android.googlesource.com/platform/external/safe-iop'})
     android_tag = ANDROID.fullmatch(tag)
     if android_tag and int(android_tag[1]) < 11:
         # Incremental delivery entered the AOSP tree in Android 11. Older
@@ -215,7 +220,8 @@ def sources(work, port, kind, tag, pin, api):
         # monolithic system/core tree, which no longer contains bootimg.h.
         # Fastboot needs the standalone AOSP project with its public header.
         header = port / 'src/mkbootimg/include/bootimg/bootimg.h'
-        if not header.is_file():
+        # Android 8.1 and older still keep bootimg.h in system/core itself.
+        if not header.is_file() and not (port / 'src/mkbootimg/bootimg.h').is_file():
             url = 'https://android.googlesource.com/platform/system/tools/mkbootimg'
             refs = subprocess.check_output(['git', 'ls-remote', '--tags', '--refs', url],
                                             text=True)
@@ -489,6 +495,13 @@ def adapt_dependency_layout(port, include_compression=True):
     layouts = {'pcre': ('pcre/dist2',)}
     if include_compression:
         layouts['lz4/build/cmake'] = ('lz4/contrib/cmake_unofficial',)
+        # lz4 r126's CMake project has no static library target.
+        if (src / 'lz4/cmake_unofficial/CMakeLists.txt').is_file():
+            del layouts['lz4/build/cmake']
+            text = text.replace('add_subdirectory(src/lz4/build/cmake EXCLUDE_FROM_ALL)',
+                                'file(GLOB AIDE_LZ4_SOURCES ${SRC}/lz4/lib/*.c)\n'
+                                'add_library(lz4_static STATIC ${AIDE_LZ4_SOURCES})\n'
+                                'target_include_directories(lz4_static PUBLIC ${SRC}/lz4/lib)')
     for project, alternatives in layouts.items():
         if not (src / project / 'CMakeLists.txt').is_file():
             replacement = next((p for p in alternatives if (src / p / 'CMakeLists.txt').is_file()), None)
@@ -564,7 +577,7 @@ def omit_cmake_target(port, target):
         removing_call = False
         for line in lines:
             if not removing_call and re.match(
-                    rf'^[ \t]*(?:add_library|target_[a-z_]+)\({re.escape(target)}(?:[ \t)]|$)', line):
+                    rf'^[ \t]*(?:add_library|add_executable|target_[a-z_]+)\({re.escape(target)}(?:[ \t)]|$)', line):
                 removing_call = not re.search(r'\)[ \t]*(?:#.*)?$', line)
                 continue
             if removing_call:
@@ -1114,6 +1127,9 @@ def adapt_port(port, kind, version, omitted_projects=()):
         omit('lib/libandroidfw.cmake', '/incfs_inline')
         omit('build-tools/aapt.cmake', '/incfs')
         omit('build-tools/aapt2.cmake', '/incfs')
+    if kind == 'platform-tools' and major <= 28:
+        from .legacy_platform import adapt_pcre1
+        adapt_pcre1(port)
     adapt_dependency_layout(port, include_compression=kind != 'build-tools')
     if kind == 'build-tools':
         adapt_expat_static_link(src, major)
@@ -1274,6 +1290,12 @@ def adapt_port(port, kind, version, omitted_projects=()):
     if kind == 'build-tools' and major <= 29:
         from .legacy_port import adapt_pre30_build_tools
         adapt_pre30_build_tools(port, omit_cmake_target)
+    if kind == 'platform-tools' and major <= 28:
+        from .legacy_platform import adapt_pre29_platform_tools
+        from .legacy_port import adapt_png_neon, adapt_pre30_build_tools
+        adapt_png_neon(port)
+        adapt_pre29_platform_tools(port, version, omit_cmake_target)
+        adapt_pre30_build_tools(port, omit_cmake_target)
     missing = prune_missing_port_sources(port)
     if missing:
         print('Omitted sources absent from selected AOSP tag:', ', '.join(
@@ -1294,22 +1316,26 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
             f'AOSP template {source_version} != selected mapping {mapping["template"]}')
     host = work / 'host'
     proto_root = proto if (proto / 'CMakeLists.txt').exists() else proto / 'cmake'
-    adapt_host_protobuf(proto)
-    # AOSP sometimes checks out Abseil next to protobuf instead of as its
-    # submodule. Older trees can omit Abseil entirely; don't create a dangling link.
-    link_protobuf_abseil(src)
-    host_config = ['cmake', '-G', 'Ninja', '-S', proto_root, '-B', host,
-                   '-Dprotobuf_BUILD_TESTS=OFF',
-        '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
-                   '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',
-                   '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
-                   f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1']
-    abseil = src / 'abseil-cpp'
-    if (abseil / 'CMakeLists.txt').is_file():
-        host_config.append(f'-DFETCHCONTENT_SOURCE_DIR_ABSL={abseil}')
-    run(*host_config)
-    run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
-    protoc = host / 'protoc'
+    # Android 7's protobuf 2.6 has no CMake project, and its adb and fastboot
+    # have no .proto files either.
+    protoc = None
+    if kind != 'platform-tools' or (proto_root / 'CMakeLists.txt').is_file():
+        adapt_host_protobuf(proto)
+        # AOSP sometimes checks out Abseil next to protobuf instead of as its
+        # submodule. Older trees can omit Abseil entirely; don't create a dangling link.
+        link_protobuf_abseil(src)
+        host_config = ['cmake', '-G', 'Ninja', '-S', proto_root, '-B', host,
+                       '-Dprotobuf_BUILD_TESTS=OFF',
+            '-Dprotobuf_INSTALL=OFF', '-Dutf8_range_ENABLE_TESTS=OFF', '-Dutf8_range_ENABLE_INSTALL=OFF',
+                       '-DBUILD_TESTING=OFF', '-DABSL_RUN_TESTS=OFF',
+                       '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
+                       f'-DCMAKE_CXX_FLAGS=-I{proto}/config -O1']
+        abseil = src / 'abseil-cpp'
+        if (abseil / 'CMakeLists.txt').is_file():
+            host_config.append(f'-DFETCHCONTENT_SOURCE_DIR_ABSL={abseil}')
+        run(*host_config)
+        run('cmake', '--build', host, '--target', 'protoc', '-j', jobs)
+        protoc = host / 'protoc'
     misc = port / 'patches/misc'
     platform = version
     header = misc / 'platform_tools_version.h'
@@ -1321,7 +1347,8 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
     inc.mkdir(parents=True, exist_ok=True)
     shutil.copy(misc / 'IncrementalProperties.sysprop.h', inc)
     shutil.copy(misc / 'IncrementalProperties.sysprop.cpp', inc.parent)
-    if kind == 'platform-tools':
+    # adb gained FastDeploy, and its embedded helper, in Android 10.
+    if kind == 'platform-tools' and (src / 'adb/fastdeploy').is_dir():
         agent(work, src, protoc)
     for path in (src / 'base/tools/aapt2').glob('*.proto'):
         path.write_text(path.read_text().replace('frameworks/base/tools/aapt2/', ''))
@@ -1359,7 +1386,7 @@ def configure(work, kind, version, ndk, jobs, tools, mapping=None):
         flags += ' -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_ENABLE_CXX20_REMOVED_TYPE_TRAITS'
     expat_options = ('-DEXPAT_SHARED_LIBS=OFF',) if kind == 'build-tools' and major <= 34 else ()
     run('cmake', '-G', 'Ninja', '-S', port, '-B', build, '-DCMAKE_BUILD_TYPE=MinSizeRel',
-        '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DPROTOC_PATH={protoc}', '-DSDK_STATIC=OFF',
+        '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', *([f'-DPROTOC_PATH={protoc}'] if protoc else []), '-DSDK_STATIC=OFF',
         f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
         '-DCMAKE_ASM_FLAGS=-march=armv8-a+crypto',
         f'-DANDROID_PLATFORM=android-{API}', '-DANDROID_STL=c++_static', '-DBUILD_SHARED_LIBS=OFF',

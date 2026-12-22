@@ -59,8 +59,11 @@ def adapt_pre30_build_tools(port, omit_target):
     # Android 8 to 10 headers predate two interfaces removed from current NDK
     # libc++/bionic. Keep the source behavior while providing their current
     # spellings for the standalone cross build.
-    properties = src / 'core/libcutils/include/cutils/properties.h'
-    if properties.is_file():
+    # Android 7 kept the headers of all core libraries in one directory.
+    for directory in ('core/libcutils/include', 'core/include'):
+        properties = src / directory / 'cutils/properties.h'
+        if not properties.is_file():
+            continue
         text = properties.read_text()
         anchor = '#include <stdint.h>\n'
         compatibility = ('\n#ifndef __RENAME_CLANG\n'
@@ -208,7 +211,9 @@ def adapt_pre30_build_tools(port, omit_target):
     for target, source in (('libsparse', 'core/libsparse/sparse.cpp'),
                            ('libbuildversion', 'soong/cc/libbuildversion/libbuildversion.cpp'),
                            ('libdiagnoseusb', 'core/diagnose_usb/diagnose_usb.cpp')):
-        if not (src / source).is_file():
+        cmake = port / 'lib' / (target + '.cmake')
+        listed = re.findall(r'\$\{SRC\}/(\S+\.(?:c|cpp))\b', cmake.read_text()) if cmake.is_file() else []
+        if not any((src / name).is_file() for name in [source, *listed]):
             omit_target(port, target)
     # tinyxml2 6.0 (Android 9) installs an export that is empty, and therefore
     # an error, unless one of its two library variants is enabled.
