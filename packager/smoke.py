@@ -50,6 +50,9 @@ def build_tools(package_root, version):
             run(['java', '-jar', package / 'lib/dx.jar', '--dex', '--output=' + str(work / 'dex/classes.dex'),
                  str(classes)])
         require((package / 'aapt2').exists() == (int(version.split('.')[0]) >= 26), 'unexpected aapt2 inventory')
+        # aapt2 gained dump subcommands in Android 10. Before that, every
+        # argument of dump is a file, so a subcommand name is a missing file.
+        dump = 'dump' if int(version.split('.')[0]) <= 28 else 'dump resources'
         docker(package_root, work, f'''set -eux
 cd /smoke
 bt=/pkg/android-sdk/build-tools/{version}
@@ -60,7 +63,7 @@ if [ -f "$bt/aapt2" ]; then
     $bt/aapt2 version
     $bt/aapt2 compile --dir res -o resources.zip
     $bt/aapt2 link --manifest AndroidManifest.xml -o app.apk resources.zip
-    $bt/aapt2 dump resources app.apk > resources.txt
+    $bt/aapt2 {dump} app.apk > resources.txt
     grep -F 'string/smoke' resources.txt
 fi
 $bt/zipalign -f 4 app.apk aligned.apk

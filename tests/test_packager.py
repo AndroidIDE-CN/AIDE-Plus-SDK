@@ -15,7 +15,9 @@ from packager.batch import plan, select_only
 from packager.build import _audit_official_native_inventory, copy_tree
 from packager.elf import dynamic_symbols
 from packager.index import build_index, validate_index
+from packager.legacy_port import adapt_pre29_build_tools
 from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adapt_android_log_api,
+                             adapt_build_number,
                              adapt_cgroup_api, adapt_legacy_jsoncpp, adapt_legacy_ziparchive,
                              adapt_aidl_generated_headers, adapt_aidl_flex_types,
                              adapt_aidl_sources,
@@ -28,6 +30,7 @@ from packager.native import (adapt_aapt2_flag_remover, adapt_aapt2_sources, adap
                              adapt_bundled_liblog_api,
                              adapt_libbase_log_symbols,
                              adapt_libusb_poll_posix,
+                             adapt_libutils_static_init,
                              adapt_log_read_unused,
                              adapt_host_protobuf, link_protobuf_abseil, omit_cmake_target,
                              omit_optional_project,
@@ -443,12 +446,66 @@ class PackagerTest(unittest.TestCase):
                              '    ${SRC}/libusb/libusb/os/linux_usbfs.c\n'
                              '    ${SRC}/libusb/libusb/os/poll_posix.c\n')
 
+    def test_android_9_uses_the_dalvik_dexdump_and_a_usable_tinyxml2_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            files = {
+                'CMakeLists.txt': 'add_subdirectory(src/protobuf/cmake EXCLUDE_FROM_ALL)\n',
+                'lib/libpackagelistparser.cmake': 'add_library(libpackagelistparser STATIC)\n',
+                'build-tools/dexdump.cmake': 'add_library(libdexfile STATIC dex_file.cc)\n',
+                'src/art/libdexfile/Android.bp': '',
+                'src/dalvik/dexdump/DexDump.cpp': '',
+                'src/dalvik/libdex/SysUtil.cpp': '#include <nativehelper/JNIHelp.h>\n',
+                'src/tinyxml2/CMakeLists.txt': 'option(BUILD_STATIC_LIBS "build as static library" OFF)\n',
+            }
+            for name, text in files.items():
+                path = port / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            adapt_pre29_build_tools(port, omit_cmake_target)
+            dexdump = (port / 'build-tools/dexdump.cmake').read_text()
+            self.assertIn('${SRC}/dalvik/dexdump/DexDump.cpp', dexdump)
+            self.assertNotIn('libdexfile', dexdump)
+            self.assertEqual((port / 'src/dalvik/libdex/SysUtil.cpp').read_text(), '#include <unistd.h>\n')
+            self.assertIn('library" ON)', (port / 'src/tinyxml2/CMakeLists.txt').read_text())
+            self.assertIn('add_library(protobuf::libprotoc ALIAS libprotoc)', (port / 'CMakeLists.txt').read_text())
+
+    def test_build_number_replaces_literal_and_macro_placeholders(self):
+        macro = '#define PLACEHOLDER "SOONG BUILD NUMBER PLACEHOLDER"\n'
+        for prefix, value in (('', '"SOONG BUILD NUMBER PLACEHOLDER"'), (macro, 'PLACEHOLDER')):
+            with tempfile.TemporaryDirectory() as directory:
+                port = Path(directory)
+                adapt_build_number(port, '28.0.3')
+                source = port / 'src/soong/cc/libbuildversion/libbuildversion.cpp'
+                source.parent.mkdir(parents=True)
+                source.write_text(f'{prefix}char soong_build_number[128] = {value};\n')
+                adapt_build_number(port, '28.0.3')
+                adapt_build_number(port, '28.0.3')
+                self.assertEqual(source.read_text(), f'{prefix}char soong_build_number[128] = "28.0.3";\n')
+
+    def test_libutils_static_init_is_built_only_when_the_tree_has_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            cmake = port / 'lib/libutils.cmake'
+            cmake.parent.mkdir()
+            cmake.write_text('add_library(libutils STATIC ${SRC}/core/libutils/String8.cpp)\n')
+            self.assertFalse(adapt_libutils_static_init(port))
+            self.assertNotIn('Static.cpp', cmake.read_text())
+            source = port / 'src/core/libutils/Static.cpp'
+            source.parent.mkdir(parents=True)
+            source.touch()
+            self.assertTrue(adapt_libutils_static_init(port))
+            self.assertFalse(adapt_libutils_static_init(port))
+            self.assertEqual(cmake.read_text().count(
+                'target_sources(libutils PRIVATE ${SRC}/core/libutils/Static.cpp)'), 1)
+
     def test_legacy_boringssl_warning_rules_include_fipsmodule(self):
         with tempfile.TemporaryDirectory() as directory:
             port = Path(directory)
             src = port / 'src'
             (src / 'boringssl/src').mkdir(parents=True)
-            (src / 'boringssl/src/CMakeLists.txt').write_text('add_subdirectory(crypto)\n')
+            (src / 'boringssl/src/CMakeLists.txt').write_text(
+                'set(C_CXX_FLAGS "-Werror -Wformat=2")\nadd_subdirectory(crypto)\n')
             header = src / 'boringssl/src/crypto/fipsmodule/bn/internal.h'
             header.parent.mkdir(parents=True)
             header.write_text('void bn_sqr_comba8(BN_ULONG r[16], const BN_ULONG a[4]);\n')
@@ -457,6 +514,7 @@ class PackagerTest(unittest.TestCase):
             (port / 'CMakeLists.txt').write_text('add_subdirectory(src/boringssl/src EXCLUDE_FROM_ALL)\n')
             adapt_legacy_boringssl(port, src)
             self.assertIn('const BN_ULONG a[8]', header.read_text())
+            self.assertIn('set(C_CXX_FLAGS "-Wformat=2")', (src / 'boringssl/src/CMakeLists.txt').read_text())
             for path in (src / 'boringssl/src/CMakeLists.txt', port / 'CMakeLists.txt'):
                 text = path.read_text()
                 self.assertIn('foreach(t crypto ssl x509 fipsmodule)', text)
@@ -664,6 +722,9 @@ class PackagerTest(unittest.TestCase):
             self.assertIn('EXPAT_SHARED_LIBS "build a shared expat library" OFF', cmake.read_text())
             self.assertFalse(adapt_expat_static_link(directory, 30))
             self.assertFalse(adapt_expat_static_link(directory, 35))
+            cmake.write_text('option(BUILD_shared "build a shared expat library" ON)\n')
+            self.assertTrue(adapt_expat_static_link(directory, 28))
+            self.assertIn('BUILD_shared "build a shared expat library" OFF', cmake.read_text())
 
     def test_art_stream_operator_patch_is_skipped_when_aosp_has_definition(self):
         with tempfile.TemporaryDirectory() as directory:
