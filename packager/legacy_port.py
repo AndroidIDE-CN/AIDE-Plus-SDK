@@ -15,10 +15,10 @@ def adapt_png_neon(port):
         root.write_text(text + chr(10) + rule + chr(10))
 
 
-def adapt_pre28_build_tools(port, omit_target):
+def adapt_pre29_build_tools(port, omit_target):
     port = Path(port)
     src = port / 'src'
-    # Android 8's headers predate two interfaces removed from current NDK
+    # Android 8 and 9 headers predate two interfaces removed from current NDK
     # libc++/bionic. Keep the source behavior while providing their current
     # spellings for the standalone cross build.
     properties = src / 'core/libcutils/include/cutils/properties.h'
@@ -179,9 +179,16 @@ def adapt_pre28_build_tools(port, omit_target):
     parser = port / 'lib/libpackagelistparser.cmake'
     if (src / 'core/libpackagelistparser/packagelistparser.c').is_file():
         parser.write_text(parser.read_text().replace('packagelistparser.cpp', 'packagelistparser.c'))
-    # Android 8 SDK's dexdump is the Dalvik reader. ART still calls its
-    # separate executable dexdump2 and has no standalone libdexfile yet.
-    if not (src / 'art/libdexfile').is_dir() and (src / 'dalvik/dexdump/DexDump.cpp').is_file():
+    # tinyxml2 6.0 (Android 9) installs an export that is empty, and therefore
+    # an error, unless one of its two library variants is enabled.
+    tinyxml = src / 'tinyxml2/CMakeLists.txt'
+    if tinyxml.is_file():
+        tinyxml.write_text(tinyxml.read_text().replace(
+            'option(BUILD_STATIC_LIBS "build as static library" OFF)',
+            'option(BUILD_STATIC_LIBS "build as static library" ON)'))
+    # The Android 8 and 9 SDK dexdump is the Dalvik reader. ART calls its
+    # separate executable dexdump2.
+    if (src / 'dalvik/dexdump/DexDump.cpp').is_file():
         from .legacy import prepare
         prepare(src, 26)
         cmake = port / 'build-tools/dexdump.cmake'

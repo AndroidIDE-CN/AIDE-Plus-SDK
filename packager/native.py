@@ -171,7 +171,7 @@ def sources(work, port, kind, tag, pin, api):
     if kind == 'build-tools':
         # Compression libraries belong to adb/f2fs targets, not build-tools.
         records = [record for record in records if record['path'] not in ('src/lz4', 'src/zstd')]
-        if api <= 27:
+        if api <= 28:
             records.append({'path': 'src/safe-iop',
                             'url': 'https://android.googlesource.com/platform/external/safe-iop'})
     android_tag = ANDROID.fullmatch(tag)
@@ -657,6 +657,10 @@ def adapt_legacy_boringssl(port, src):
             path.write_text(text.replace(old, new))
         elif new not in text:
             path.write_text(text + rule)
+    # Android 9 and older split crypto into one object library per directory,
+    # which the target list above does not cover. Don't promote their warnings.
+    cmake = boring / 'CMakeLists.txt'
+    cmake.write_text(cmake.read_text().replace('set(C_CXX_FLAGS "-Werror ', 'set(C_CXX_FLAGS "'))
     header = boring / 'crypto/fipsmodule/bn/internal.h'
     implementation = boring / 'crypto/fipsmodule/bn/generic.c'
     if header.is_file() and implementation.is_file():
@@ -691,6 +695,39 @@ def adapt_libbase_log_symbols(port):
             require(anchor in text, 'libbase CMake has no logging.cpp insertion point')
             cmake.write_text(text.replace(anchor, anchor + '    ' + unit + '\n', 1),
                              encoding='utf-8', newline='\n')
+
+
+def adapt_libutils_static_init(port):
+    """Build libutils Static.cpp where the selected tree still initializes strings there.
+
+    Older libutils sets up the shared empty String8/String16 buffers from a static
+    constructor in Static.cpp. The CMake port lists only newer sources, and without
+    that object the first empty string dereferences a null buffer.
+    """
+    port = Path(port)
+    cmake = port / 'lib/libutils.cmake'
+    source = '${SRC}/core/libutils/Static.cpp'
+    if not cmake.is_file() or not (port / 'src/core/libutils/Static.cpp').is_file():
+        return False
+    text = cmake.read_text(encoding='utf-8')
+    if source in text:
+        return False
+    cmake.write_text(text + f'\ntarget_sources(libutils PRIVATE {source})\n',
+                     encoding='utf-8', newline='\n')
+    return True
+
+
+def adapt_build_number(port, version):
+    """Stamp the package version over Soong's placeholder build number."""
+    name = 'src/soong/cc/libbuildversion/libbuildversion.cpp'
+    path = Path(port) / name
+    if not path.is_file():
+        return
+    # Android 9 spells the placeholder as a literal; later trees use a macro.
+    literal = '"SOONG BUILD NUMBER PLACEHOLDER"'
+    initializer = 'soong_build_number[128] = '
+    placeholder = literal if initializer + literal in path.read_text() else 'PLACEHOLDER'
+    replace_port_rule(port, name, initializer + placeholder, f'{initializer}"{version}"')
 
 
 def adapt_libusb_poll_posix(port):
@@ -957,11 +994,13 @@ def adapt_expat_static_link(src, major):
     if not path.is_file():
         return False
     text = path.read_text(encoding='utf-8')
-    old = 'option(EXPAT_SHARED_LIBS "build a shared expat library" ON)'
-    new = 'option(EXPAT_SHARED_LIBS "build a shared expat library" OFF)'
-    if old in text:
-        path.write_text(text.replace(old, new, 1), encoding='utf-8', newline='\n')
-        return True
+    # Android 9's Expat 2.2 calls the same option BUILD_shared.
+    for name in ('EXPAT_SHARED_LIBS', 'BUILD_shared'):
+        old = f'option({name} "build a shared expat library" ON)'
+        new = f'option({name} "build a shared expat library" OFF)'
+        if old in text:
+            path.write_text(text.replace(old, new, 1), encoding='utf-8', newline='\n')
+            return True
     return False
 
 
@@ -1060,6 +1099,7 @@ def adapt_port(port, kind, version, omitted_projects=()):
         adapt_adb_usb_dispatch(port)
         adapt_fastboot_fd_compat(port)
     adapt_libbase_log_symbols(port)
+    adapt_libutils_static_init(port)
     adapt_libusb_poll_posix(port)
     if not (src / 'zstd').exists():
         for target in ('platform-tools/adb.cmake', 'platform-tools/fastboot.cmake',
@@ -1230,13 +1270,10 @@ def adapt_port(port, kind, version, omitted_projects=()):
         art_definitions(port)
         with (port / 'build-tools/CMakeLists.txt').open('a') as out:
             out.write(f'\ntarget_compile_definitions(aidl PRIVATE PLATFORM_SDK_VERSION={major})\n')
-        number = src / 'soong/cc/libbuildversion/libbuildversion.cpp'
-        if number.is_file():
-            replace(number.relative_to(port), 'soong_build_number[128] = PLACEHOLDER',
-                    f'soong_build_number[128] = "{version}"')
-    if kind == 'build-tools' and major <= 27:
-        from .legacy_port import adapt_pre28_build_tools
-        adapt_pre28_build_tools(port, omit_cmake_target)
+        adapt_build_number(port, version)
+    if kind == 'build-tools' and major <= 28:
+        from .legacy_port import adapt_pre29_build_tools
+        adapt_pre29_build_tools(port, omit_cmake_target)
     missing = prune_missing_port_sources(port)
     if missing:
         print('Omitted sources absent from selected AOSP tag:', ', '.join(

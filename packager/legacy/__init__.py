@@ -15,6 +15,7 @@ def prepare(src, major):
                 path.write_text(text.replace(before, after), encoding='utf-8', newline='\n')
     change('core/libziparchive/zip_archive.cc', '#include <JNIHelp.h>', '#include <unistd.h>')
     change('dalvik/libdex/SysUtil.cpp', '#include <JNIHelp.h>', '#include <unistd.h>')
+    change('dalvik/libdex/SysUtil.cpp', '#include <nativehelper/JNIHelp.h>', '#include <unistd.h>')
     change('base/tools/aapt/ResourceIdCache.cpp', '= hash(hashedName)', '= ::hash(hashedName)')
     if major >= 26:
         # Protobuf 2.6's comparator predates C++11's const-invocable requirement
@@ -66,7 +67,8 @@ def prepare(src, major):
         change('core/libutils/Threads.cpp', '#if defined(__ANDROID__)', '#if defined(HAVE_ANDROID_OS)')
     # Marshmallow maintenance tags also inline the platform-only event API.
     # Preserve the message using the NDK's public log API on Android hosts.
-    for header in ('core/include/log/log.h', 'core/liblog/include/log/log.h'):
+    for header in ('core/include/log/log.h', 'core/liblog/include/log/log.h',
+                   'core/liblog/include/log/log_safetynet.h'):
         change(header, '__android_log_error_write(tag, subTag, -1, NULL, 0)',
                '__android_log_print(ANDROID_LOG_ERROR, "SDK", "%d: %s", tag, subTag)')
     if major == 21:
